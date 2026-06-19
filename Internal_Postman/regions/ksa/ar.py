@@ -1,0 +1,185 @@
+import streamlit as st
+import requests
+import json
+import time
+from utils.tracker import track_event
+
+def render_ar_page():
+    if not st.session_state.get("ksa_auth_token") or not st.session_state.get("ksa_vat"):
+        st.warning("Please configure your KSA credentials on the Home page.")
+        st.stop()
+
+    auth_token = st.session_state["ksa_auth_token"]
+    vat_number = st.session_state["ksa_vat"]
+    branch = st.session_state.get("ksa_branch", "")
+
+    st.header("AR Flow (KSA ZATCA)")
+    
+    tab1, tab2, tab3 = st.tabs(["1. Generate & Check Status", "2. Get Invoices in Bulk", "3. Generate via XML"])
+
+    with tab1:
+        st.subheader("Generate E-Invoice")
+        st.write("Paste your raw KSA JSON payload below.")
+
+        json_input = st.text_area("Invoice JSON", height=300, value="{}")
+        call_type = st.radio("API Method", ["Synchronous", "Asynchronous"])
+
+        if st.button("Generate Invoice", type="primary"):
+            track_event("api_call_attempted", {"region": "KSA", "flow": "AR", "action": "generate_invoice", "call_type": call_type})
+            start_time = time.time()
+            
+            try:
+                invoice_data = json.loads(json_input)
+                
+                with st.spinner("Sending to ClearTax KSA..."):
+                    base_url = "https://api-sandbox.cleartax.com/middle-east/ksa/einvoicing/v2/einvoices/generate"
+                    url = f"{base_url}/async" if call_type == "Asynchronous" else base_url
+                    
+                    headers = {
+                        "vat": vat_number, 
+                        "x-cleartax-auth-token": auth_token, 
+                        "branch": branch, 
+                        "Content-Type": "application/json"
+                    }
+                    
+                    resp = requests.post(url, headers=headers, json=invoice_data, timeout=15)
+                    exec_time = round(time.time() - start_time, 2)
+                    
+                    track_event("api_call_completed", {"region": "KSA", "flow": "AR", "status_code": resp.status_code, "execution_time": exec_time})
+                    
+                    st.success(f"Generate API Status: {resp.status_code}")
+                    
+                    try:
+                        resp_data = resp.json()
+                        with st.expander("View Generate Response"):
+                            st.json(resp_data)
+                            
+                        unique_id = resp_data.get("UniqueId")
+                        inv_number = resp_data.get("InvoiceNumber")
+                        inv_type = resp_data.get("InvoiceType")
+                        issue_date = resp_data.get("IssueDate")
+                        
+                        if unique_id and inv_number:
+                            st.info(f"Invoice {inv_number} generated successfully! Waiting 3 seconds to fetch status...")
+                            time.sleep(3)
+                            
+                            with st.spinner("Fetching invoice status..."):
+                                status_url = "https://api-sandbox.cleartax.com/middle-east/ksa/einvoicing/v2/einvoices/data"
+                                status_params = {
+                                    "uniqueId": unique_id,
+                                    "invoiceNumber": inv_number,
+                                    "invoiceType": inv_type,
+                                    "issueDate": issue_date,
+                                    "vat": vat_number
+                                }
+                                
+                                status_resp = requests.get(status_url, headers=headers, params=status_params, timeout=15)
+                                st.success("Status retrieved!")
+                                st.json(status_resp.json())
+                                
+                    except json.JSONDecodeError:
+                        st.write(resp.text)
+
+            except json.JSONDecodeError:
+                st.error("Invalid JSON format. Please check your payload.")
+            except Exception as e:
+                track_event("api_call_error", {"region": "KSA", "flow": "AR", "error_type": str(type(e).__name__)})
+                st.error(f"Error: {e}")
+
+    with tab2:
+        st.subheader("Get Bulk Invoices")
+        st.write("Construct your bulk query. You can search by specific document parameters and/or provide a list of Unique IDs.")
+        
+        col1, col2, col3 = st.columns(3)
+        bulk_inv_num = col1.text_input("Invoice Number (Optional)")
+        bulk_inv_type = col2.text_input("Invoice Type (e.g., INV)")
+        bulk_issue_date = col3.date_input("Issue Date").strftime('%Y-%m-%d')
+        
+        st.write("---")
+        st.write("**Or query by Unique IDs:**")
+        unique_ids_input = st.text_area("Enter Unique IDs (Separate multiple IDs with a comma)")
+        
+        if st.button("Fetch Bulk Data"):
+            track_event("api_call_attempted", {"region": "KSA", "flow": "AR", "action": "get_bulk"})
+            start_time = time.time()
+            
+            invoices_array = []
+            
+            if bulk_inv_num and bulk_inv_type:
+                invoices_array.append({
+                    "invoiceNumber": bulk_inv_num.strip(),
+                    "invoiceType": bulk_inv_type.strip(),
+                    "issueDate": bulk_issue_date,
+                    "vat": vat_number
+                })
+                
+            if unique_ids_input:
+                uids = [uid.strip() for uid in unique_ids_input.split(',') if uid.strip()]
+                for uid in uids:
+                    invoices_array.append({"uniqueId": uid})
+                    
+            payload = {"Invoices": invoices_array}
+            
+            if not invoices_array:
+                st.warning("Please provide either an Invoice Number/Type OR at least one Unique ID.")
+            else:
+                with st.expander("View Generated Payload"):
+                    st.json(payload)
+                    
+                try:
+                    url = "https://api-sandbox.cleartax.com/middle-east/ksa/einvoicing/v3/einvoices/get-bulk"
+                    headers = {"vat": vat_number, "x-cleartax-auth-token": auth_token, "Content-Type": "application/json"}
+                    
+                    with st.spinner("Fetching bulk data..."):
+                        resp = requests.post(url, headers=headers, json=payload, timeout=15)
+                        track_event("api_call_completed", {"region": "KSA", "flow": "AR", "status_code": resp.status_code, "execution_time": round(time.time() - start_time, 2)})
+                        
+                        st.success(f"Status: {resp.status_code}")
+                        st.json(resp.json())
+                except Exception as e:
+                    st.error(f"Error: {e}")
+
+    with tab3:
+        st.subheader("Generate E-Invoice via XML")
+        st.write("Upload your signed XML or TXT file to process the invoice.")
+        
+        device_id = st.text_input("Device ID", value="d0752a22-d6fa-4081-9621-b8bfbb783bda")
+        
+        uploaded_file = st.file_uploader("Select a file", type=["txt", "xml"], accept_multiple_files=False)
+        
+        if st.button("Upload and Generate", type="primary"):
+            track_event("api_call_attempted", {"region": "KSA", "flow": "AR", "action": "generate_xml"})
+            start_time = time.time()
+            
+            if uploaded_file is not None and device_id:
+                try:
+                    url = "https://api-sandbox.cleartax.com/middle-east/ksa/einvoicing/v2/einvoices/generate-with-file"
+                    
+                    headers = {
+                        "vat": vat_number,
+                        "x-cleartax-auth-token": auth_token,
+                        "device-id": device_id.strip()
+                    }
+                    
+                    files = {
+                        "file": (uploaded_file.name, uploaded_file.getvalue(), "application/xml")
+                    }
+                    
+                    with st.spinner("Uploading file..."):
+                        resp = requests.post(url, headers=headers, files=files, timeout=15)
+                        exec_time = round(time.time() - start_time, 2)
+                        
+                        track_event("api_call_completed", {"region": "KSA", "flow": "AR", "status_code": resp.status_code, "execution_time": exec_time})
+                        
+                        st.success(f"Status: {resp.status_code}")
+                        with st.expander("View Response"):
+                            try:
+                                st.json(resp.json())
+                            except:
+                                st.write(resp.text)
+                                
+                except Exception as e:
+                    track_event("api_call_error", {"region": "KSA", "flow": "AR", "error_type": str(type(e).__name__)})
+                    st.error(f"Error: {e}")
+            else:
+                st.warning("Please provide both a Device ID and a valid file.")
