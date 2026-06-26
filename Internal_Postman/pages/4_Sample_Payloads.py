@@ -4,7 +4,7 @@ import json
 st.set_page_config(page_title="Sample Payloads", layout="wide")
 
 st.header("Sample JSON Payloads")
-st.write("Quickly grab ready-to-test invoice payloads for different regions and scenarios. Highlight the JSON and press `Cmd+C` to copy.")
+st.write("Select a scenario to view its payload. Use the copy icon in the top right of the JSON viewer to copy the data.")
 st.markdown("---")
 
 UAE_PAYLOADS = {
@@ -284,7 +284,7 @@ UAE_PAYLOADS = {
 "value": 0,
 "currencyID": "AED"
 } } } } ] }""",
-    
+
     "2. Commercial CN": """{
 "customizationID": "urn:peppol:pint:billing-1@ae-1",
 "profileID": "urn:peppol:bis:billing",
@@ -1219,14 +1219,12 @@ UAE_PAYLOADS = {
 "381" }, "documentCurrencyCode": "AED", "discrepancyResponse": { "responseCode": "01" },
 "billingReference": [ { "additionalDocumentReference": { "id": "ORIGINAL-INV-001", "issueDate":
 "2026-03-01" } } ], "accountingSupplierParty": { "party": { "endPointID": { "schemeID": "0235",
-"value": "1008245654" }, "postalAddress": { "streetName": "1 Sheikh Mohammed bin Rashid
-Blvd - Downtown", "cityName": "Dubai", "countrySubentity": "DXB", "country": {
+"value": "1008245654" }, "postalAddress": { "streetName": "1 Sheikh Mohammed bin Rashid Blvd - Downtown", "cityName": "Dubai", "countrySubentity": "DXB", "country": {
 "identificationCode": { "countryCode": "AE" } } }, "partyTaxScheme": [ { "companyID":
 "100499099000003", "taxScheme": { "id": { "value": "VAT" } } } ], "partyLegalEntity": {
 "registrationName": "XYZ Ltd", "companyID": { "schemeAgencyID": "EID", "value":
 "78419851234567N" } } } }, "accountingCustomerParty": { "party": { "endPointID": { "schemeID":
-"0193", "value": "01202401021127" }, "postalAddress": { "streetName": "Exit 18, Plot No.
-S21317 - Mina Jebel Ali - South Freezone - Dubai", "cityName": "Dubai", "countrySubentity":
+"0193", "value": "01202401021127" }, "postalAddress": { "streetName": "Exit 18, Plot No. S21317 - Mina Jebel Ali - South Freezone - Dubai", "cityName": "Dubai", "countrySubentity":
 "DXB", "country": { "identificationCode": { "countryCode": "AE" } } }, "partyTaxScheme": [ {
 "companyID": "100123456700003", "taxScheme": { "id": { "value": "VAT" } } } ],
 "partyLegalEntity": { "registrationName": "ABC LLC" } } }, "sellerSupplierParty": { "party": {
@@ -1250,14 +1248,12 @@ S21317 - Mina Jebel Ali - South Freezone - Dubai", "cityName": "Dubai", "country
 "938809dbhchd-d824-4548-af5e-539b284b4203", "issueDate": "2026-03-29", "dueDate":
 "2026-04-12", "invoiceTypeCode": { "value": "380" }, "documentCurrencyCode": "AED",
 "accountingSupplierParty": { "party": { "endPointID": { "schemeID": "0235", "value":
-"1008245654" }, "postalAddress": { "streetName": "1 Sheikh Mohammed bin Rashid Blvd -
-Downtown", "cityName": "Dubai", "countrySubentity": "DXB", "country": { "identificationCode": {
+"1008245654" }, "postalAddress": { "streetName": "1 Sheikh Mohammed bin Rashid Blvd - Downtown", "cityName": "Dubai", "countrySubentity": "DXB", "country": { "identificationCode": {
 "countryCode": "AE" } } }, "partyTaxScheme": [ { "companyID": "100499099000003",
 "taxScheme": { "id": { "value": "VAT" } } } ], "partyLegalEntity": { "registrationName": "XYZ Ltd",
 "companyID": { "schemeAgencyID": "EID", "value": "78419851234567N" } } } },
 "accountingCustomerParty": { "party": { "endPointID": { "schemeID": "0193", "value":
-"01202401021127" }, "postalAddress": { "streetName": "Exit 18, Plot No. S21317 - Mina Jebel
-Ali - South Freezone - Dubai", "cityName": "Dubai", "countrySubentity": "DXB", "country": {
+"01202401021127" }, "postalAddress": { "streetName": "Exit 18, Plot No. S21317 - Mina Jebel Ali - South Freezone - Dubai", "cityName": "Dubai", "countrySubentity": "DXB", "country": {
 "identificationCode": { "countryCode": "AE" } } }, "partyTaxScheme": [ { "companyID":
 "100123456700003", "taxScheme": { "id": { "value": "VAT" } } } ], "partyLegalEntity": {
 "registrationName": "ABC LLC" } } }, "sellerSupplierParty": { "party": { "partyIdentification": [ { "id":
@@ -1269,8 +1265,7 @@ Ali - South Freezone - Dubai", "cityName": "Dubai", "countrySubentity": "DXB", "
 "taxExclusiveAmount": { "currencyID": "AED", "value": 975 }, "taxInclusiveAmount": {
 "currencyID": "AED", "value": 1023.75 }, "payableAmount": { "currencyID": "AED", "value":
 1023.75 } }, "invoiceLine": [ { "id": "1", "invoicedQuantity": { "quantity": 50, "unitCode": "H87" },
-"lineExtensionAmount": { "value": 975 }, "item": { "name": "Item Name", "description": "Item
-Description", "classifiedTaxCategory": [ { "id": "S", "percent": 5, "taxScheme": { "id": { "value":
+"lineExtensionAmount": { "value": 975 }, "item": { "name": "Item Name", "description": "Item Description", "classifiedTaxCategory": [ { "id": "S", "percent": 5, "taxScheme": { "id": { "value":
 "VAT" } } } ] }, "price": { "priceAmount": { "value": 19.5 }, "baseQuantity": { "quantity": 1 },
 "allowanceCharge": { "chargeIndicator": "false", "amount": { "currencyID": "AED", "value": 0.5 },
 "baseAmount": { "currencyID": "AED", "value": 20 } } }, "itemPriceExtension": { "amount": {
@@ -1410,7 +1405,7 @@ Description", "classifiedTaxCategory": [ { "id": "S", "percent": 5, "taxScheme":
 "chargeIndicator": "false",
 "allowanceChargeReasonCode": "95",
 "allowanceChargeReason": "Discount",
-"multiplierFactorNumeric": 5 ,
+"multiplierFactorNumeric": 5,
 "amount": {
 "currencyID": "AED",
 "value": 5
@@ -1421,7 +1416,7 @@ Description", "classifiedTaxCategory": [ { "id": "S", "percent": 5, "taxScheme":
 },
 "taxCategory": {
 "id": "S",
-"percent": 5 ,
+"percent": 5,
 "taxScheme": {
 "id": {
 "value": "VAT"
@@ -1444,7 +1439,7 @@ Description", "classifiedTaxCategory": [ { "id": "S", "percent": 5, "taxScheme":
 },
 "taxCategory": {
 "id": "S",
-"percent": 5 ,
+"percent": 5,
 "taxScheme": {
 "id": {
 "value": "VAT"
@@ -1472,7 +1467,7 @@ Description", "classifiedTaxCategory": [ { "id": "S", "percent": 5, "taxScheme":
 },
 "taxCategory": {
 "id": "S",
-"percent": 5 ,
+"percent": 5,
 "taxScheme": {
 "id": {
 "value": "VAT"
@@ -1519,7 +1514,7 @@ Description", "classifiedTaxCategory": [ { "id": "S", "percent": 5, "taxScheme":
 "Please check the invoice"
 ],
 "invoicedQuantity": {
-"quantity": 1 ,
+"quantity": 1,
 "unitCode": "H87"
 },
 "lineExtensionAmount": {
@@ -1545,7 +1540,7 @@ Description", "classifiedTaxCategory": [ { "id": "S", "percent": 5, "taxScheme":
 "chargeIndicator": "true",
 "allowanceChargeReasonCode": "AAC",
 "allowanceChargeReason": "Technical Modification",
-"multiplierFactorNumeric": 5 ,
+"multiplierFactorNumeric": 5,
 "amount": {
 "currencyID": "AED",
 "value": 5
@@ -1571,7 +1566,7 @@ Description", "classifiedTaxCategory": [ { "id": "S", "percent": 5, "taxScheme":
 "classifiedTaxCategory": [
 {
 "id": "S",
-"percent": 5 ,
+"percent": 5,
 "perUnitAmount": {
 "currencyID": "AED",
 "value": 100
@@ -1590,7 +1585,7 @@ Description", "classifiedTaxCategory": [ { "id": "S", "percent": 5, "taxScheme":
 "value": 100
 },
 "baseQuantity": {
-"quantity": 1 ,
+"quantity": 1,
 "unitCode": "H87"
 },
 "allowanceCharge": {
@@ -2044,7 +2039,7 @@ Description", "classifiedTaxCategory": [ { "id": "S", "percent": 5, "taxScheme":
 "chargeIndicator": "false",
 "allowanceChargeReasonCode": "100",
 "allowanceChargeReason": "Special Rebate",
-"multiplierFactorNumeric": 5 ,
+"multiplierFactorNumeric": 5,
 "amount": {
 "currencyID": "AED",
 "value": 3535
@@ -2055,7 +2050,7 @@ Description", "classifiedTaxCategory": [ { "id": "S", "percent": 5, "taxScheme":
 },
 "taxCategory": {
 "id": "S",
-"percent": 5 ,
+"percent": 5,
 "taxScheme": {
 "id": {
 "value": "VAT"
@@ -2083,7 +2078,7 @@ Description", "classifiedTaxCategory": [ { "id": "S", "percent": 5, "taxScheme":
 },
 "taxCategory": {
 "id": "S",
-"percent": 5 ,
+"percent": 5,
 "taxScheme": {
 "id": {
 "value": "VAT"
@@ -2118,7 +2113,7 @@ Description", "classifiedTaxCategory": [ { "id": "S", "percent": 5, "taxScheme":
 "Invoice line note"
 ],
 "invoicedQuantity": {
-"quantity": 500 ,
+"quantity": 500,
 "unitCode": "H87"
 },
 "lineExtensionAmount": {
@@ -2130,7 +2125,7 @@ Description", "classifiedTaxCategory": [ { "id": "S", "percent": 5, "taxScheme":
 "chargeIndicator": "true",
 "allowanceChargeReasonCode": "AAC",
 "allowanceChargeReason": "Technical Modification",
-"multiplierFactorNumeric": 1 ,
+"multiplierFactorNumeric": 1,
 "amount": {
 "currencyID": "AED",
 "value": 700
@@ -2156,7 +2151,7 @@ Description", "classifiedTaxCategory": [ { "id": "S", "percent": 5, "taxScheme":
 "classifiedTaxCategory": [
 {
 "id": "S",
-"percent": 5 ,
+"percent": 5,
 "taxScheme": {
 "id": {
 "value": "VAT"
@@ -2171,7 +2166,7 @@ Description", "classifiedTaxCategory": [ { "id": "S", "percent": 5, "taxScheme":
 "value": 140
 },
 "baseQuantity": {
-"quantity": 1 ,
+"quantity": 1,
 "unitCode": "H87"
 },
 "allowanceCharge": {
@@ -3469,28 +3464,32 @@ Description", "classifiedTaxCategory": [ { "id": "S", "percent": 5, "taxScheme":
 } } } } ] }"""
 }
 
-#UI render
-tabs = st.tabs(["🇦🇪 UAE", "🇸🇦 KSA", "🇫🇷 France"])
+tabs = st.tabs(["UAE", "KSA", "France"])
 
 with tabs[0]:
     scenario_names = list(UAE_PAYLOADS.keys())
-    
     col1, col2 = st.columns([1, 2.5])
     
     with col1:
-        st.subheader("UAE Scenarios")
+        st.write("UAE Scenarios")
         selected_scenario = st.radio(
             "Select a test case:", 
             scenario_names, 
-            key="radio_uae"
+            key="radio_uae",
+            label_visibility="collapsed"
         )
         
     with col2:
-        st.subheader("Payload")
-        st.code(UAE_PAYLOADS[selected_scenario], language="json")
+        st.write("Payload")
+        try:
+            parsed_payload = json.loads(UAE_PAYLOADS[selected_scenario])
+            st.json(parsed_payload)
+        except json.JSONDecodeError as e:
+            st.error(f"Error parsing payload JSON: {e}")
+            st.code(UAE_PAYLOADS[selected_scenario], language="json")
 
 with tabs[1]:
-    st.info("KSA Payloads coming soon...")
+    st.write("KSA Payloads coming soon...")
 
 with tabs[2]:
-    st.info("France Payloads coming soon...")
+    st.write("France Payloads coming soon...")
