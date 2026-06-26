@@ -3483,7 +3483,8 @@ with tabs[0]:
         st.write("Payload")
         try:
             parsed_payload = json.loads(UAE_PAYLOADS[selected_scenario])
-            st.json(parsed_payload)
+            formatted_payload = json.dumps(parsed_payload, indent=4)
+            st.code(formatted_payload, language="json")
         except json.JSONDecodeError as e:
             st.error(f"Error parsing payload JSON: {e}")
             st.code(UAE_PAYLOADS[selected_scenario], language="json")
