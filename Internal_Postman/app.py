@@ -5,17 +5,9 @@ import base64
 st.set_page_config(page_title="ClearTax Invoice Hub", layout="wide")
 st.markdown("""
     <style>
-        /* 1. Hides the "Press Cmd+C to copy" tooltips */
         div[data-testid="stTooltipContent"] { display: none !important; }
-        
-        /* 2. Disables the hover target that triggers the tooltip */
         div[data-testid="stTooltipHoverTarget"] { pointer-events: none !important; }
-        
-        /* 3. Hides the "Copied to clipboard!" toast popups at the bottom right */
         div[data-testid="stToast"] { display: none !important; }
-        
-        /* 4. Hides the tiny element toolbars (copy buttons) that appear on hover */
-        [data-testid="stElementToolbar"] { display: none !important; }
     </style>
 """, unsafe_allow_html=True)
 if "region" not in st.session_state:
