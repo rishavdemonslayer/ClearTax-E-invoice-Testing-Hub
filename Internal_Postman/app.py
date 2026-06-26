@@ -27,7 +27,7 @@ region_display = {
     "KSA": "🇸🇦 KSA"
 }
 
-st.sidebar.markdown("### 🌍 Region Settings")
+st.sidebar.markdown("### Region Settings")
 
 st.session_state["region"] = st.sidebar.selectbox(
     "Global Region Selector", 
@@ -49,7 +49,7 @@ elif st.session_state["region"] == "KSA":
     render_home_page()
 
 st.markdown("---")
-with st.expander("🛠️ Developer Utility: JSON ↔ Base64 Converter"):
+with st.expander("Developer Utility: JSON <> Base64 Converter"):
     mode = st.radio("Conversion Mode", ["JSON to Base64", "Base64 to JSON"], horizontal=True)
     
     if mode == "JSON to Base64":
