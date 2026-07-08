@@ -19,44 +19,100 @@ def render_ar_page():
     trn_number = st.session_state["uae_trn"]
     branch = st.session_state["uae_branch"]
 
-    st.header("Send New Invoice (UAE)")
-    json_input = st.text_area("Invoice JSON", height=300, value="{}")
+    st.header("AR Flow (UAE)")
 
-    if st.button("Send to ClearTax UAE", type="primary"):
-        track_event("api_call_attempted", {"region": "UAE", "flow": "AR", "action": "send_document"})
-        start_time = time.time()
-        try:
-            invoice_data = json.loads(json_input)
-            
-            with st.spinner("Processing..."):
-                b64_str = convert_json_to_b64(invoice_data)
-                url = "https://api-sandbox.mea.cleartax.com/einvoice/v1/documents/send?einvoice-type=SALES"
-                headers = {"x-cleartax-auth-token": auth_token, "x-clear-country-code": "ae", "Content-Type": "application/json", "x-clear-trn": trn_number, "x-clear-branch": branch}
-                payload = {"documents": [{"documentData": b64_str, "documentFormat": "JSON"}], "schema": "CLEAR_UNIFIED_SCHEMA"}
-                
-                response = requests.post(url, headers=headers, json=payload, timeout=15)
-                resp_data = response.json()
-            
-            track_event("api_call_completed", {"region": "UAE", "flow": "AR", "status_code": response.status_code, "execution_time": round(time.time() - start_time, 2)})
-            st.success(f"Status: {response.status_code}")
-            with st.expander("View Response"):
-                st.json(resp_data)
-                
-            docs = resp_data.get("DocumentResponses", [])
-            if docs and docs[0].get("DocumentId"):
-                doc_id = docs[0].get("DocumentId")
-                st.info(f"Document ID {doc_id} generated. Waiting 5s to check status...")
-                my_bar = st.progress(0)
-                for i in range(100):
-                    time.sleep(0.05)
-                    my_bar.progress(i + 1)
-                my_bar.empty()
-                
-                status_url = f"https://api-sandbox.mea.cleartax.com/einvoice/v1/documents/{doc_id}/status?einvoice-type=SALES"
-                status_resp = requests.get(status_url, headers=headers, timeout=15)
-                st.success("Status retrieved")
-                st.json(status_resp.json())
+    tab1, tab2 = st.tabs(["1. Send Document", "2. Check Status"])
 
-        except Exception as e:
-            track_event("api_call_error", {"region": "UAE", "flow": "AR", "error_type": str(type(e).__name__)})
-            st.error(f"Error: {e}")
+    with tab1:
+        st.subheader("Send New Invoice")
+        json_input = st.text_area("Invoice JSON", height=300, value="{}")
+
+        if st.button("Send to ClearTax UAE", type="primary"):
+            track_event("api_call_attempted", {"region": "UAE", "flow": "AR", "action": "send_document"})
+            start_time = time.time()
+            try:
+                invoice_data = json.loads(json_input)
+                
+                with st.spinner("Processing..."):
+                    b64_str = convert_json_to_b64(invoice_data)
+                    url = "https://api-sandbox.mea.cleartax.com/einvoice/v1/documents/send?einvoice-type=SALES"
+                    headers = {
+                        "x-cleartax-auth-token": auth_token, 
+                        "x-clear-country-code": "ae", 
+                        "Content-Type": "application/json", 
+                        "x-clear-trn": trn_number, 
+                        "x-clear-branch": branch
+                    }
+                    payload = {
+                        "documents": [{"documentData": b64_str, "documentFormat": "JSON"}], 
+                        "schema": "CLEAR_UNIFIED_SCHEMA"
+                    }
+                    
+                    response = requests.post(url, headers=headers, json=payload, timeout=15)
+                    resp_data = response.json()
+                
+                track_event("api_call_completed", {"region": "UAE", "flow": "AR", "status_code": response.status_code, "execution_time": round(time.time() - start_time, 2)})
+                st.success(f"Status: {response.status_code}")
+                
+                with st.expander("View Response"):
+                    st.json(resp_data)
+                    
+                docs = resp_data.get("DocumentResponses", [])
+                if docs and docs[0].get("DocumentId"):
+                    doc_id = docs[0].get("DocumentId")
+                    st.info(f"Document ID {doc_id} generated. Waiting 5s to check status...")
+                    
+                    my_bar = st.progress(0)
+                    for i in range(100):
+                        time.sleep(0.05)
+                        my_bar.progress(i + 1)
+                    my_bar.empty()
+                    
+                    status_url = f"https://api-sandbox.mea.cleartax.com/einvoice/v1/documents/{doc_id}/status?einvoice-type=SALES"
+                    status_resp = requests.get(status_url, headers=headers, timeout=15)
+                    st.success("Status retrieved")
+                    st.json(status_resp.json())
+
+            except json.JSONDecodeError:
+                st.error("Invalid JSON format. Please check your payload.")
+            except Exception as e:
+                track_event("api_call_error", {"region": "UAE", "flow": "AR", "error_type": str(type(e).__name__)})
+                st.error(f"Error: {e}")
+
+    with tab2:
+        st.subheader("Check Document Status")
+        
+        col1, col2 = st.columns(2)
+        doc_id_input = col1.text_input("Document ID", key="uae_status_doc_id")
+        einvoice_type = col2.selectbox("E-Invoice Type", ["SALES", "PURCHASE"], key="uae_status_type")
+
+        if st.button("Check Status"):
+            track_event("api_call_attempted", {"region": "UAE", "flow": "AR", "action": "check_status"})
+            start_time = time.time()
+            
+            if doc_id_input:
+                with st.spinner("Fetching status..."):
+                    try:
+                        status_url = f"https://api-sandbox.mea.cleartax.com/einvoice/v1/documents/{doc_id_input.strip()}/status?einvoice-type={einvoice_type}"
+                        headers = {
+                            "x-cleartax-auth-token": auth_token, 
+                            "x-clear-country-code": "ae", 
+                            "x-clear-trn": trn_number, 
+                            "x-clear-branch": branch
+                        }
+                        
+                        status_resp = requests.get(status_url, headers=headers, timeout=15)
+                        track_event("api_call_completed", {"region": "UAE", "flow": "AR", "status_code": status_resp.status_code, "execution_time": round(time.time() - start_time, 2)})
+                        
+                        if status_resp.status_code == 200:
+                            st.success("Status retrieved successfully.")
+                        else:
+                            st.error(f"Failed. Status: {status_resp.status_code}")
+                            
+                        st.json(status_resp.json())
+                        
+                    except Exception as e:
+                        track_event("api_call_error", {"region": "UAE", "flow": "AR", "error_type": str(type(e).__name__)})
+                        st.error(f"Error: {e}")
+            else:
+                st.warning("Please provide a Document ID.")
