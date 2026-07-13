@@ -34,7 +34,7 @@ def render_ar_page():
         try:
             invoice_data = json.loads(json_input)
             preview_curl = generate_curl("POST", url, headers, invoice_data)
-            with st.expander("Preview Request cURL"):
+            with st.expander("Preview Request cURL", expanded=False):
                 st.code(preview_curl, language="bash")
         except json.JSONDecodeError:
             st.info("Paste valid JSON to preview cURL.")
@@ -59,13 +59,8 @@ def render_ar_page():
                     
                     try:
                         resp_data = resp.json()
-                        col1, col2 = st.columns(2)
-                        with col1:
-                            with st.expander("View Generate Response", expanded=True):
-                                st.json(resp_data)
-                        with col2:
-                            with st.expander("Copy Executed cURL"):
-                                st.code(preview_curl, language="bash")
+                        with st.expander("View Generate Response", expanded=True):
+                            st.json(resp_data)
                             
                         unique_id = resp_data.get("UniqueId")
                         inv_number = resp_data.get("InvoiceNumber")
@@ -86,7 +81,6 @@ def render_ar_page():
                                     "vat": vat_number
                                 }
                                 
-                                # Convert params to string for cURL query params
                                 qs = "&".join([f"{k}={v}" for k, v in status_params.items()])
                                 status_curl = generate_curl("GET", f"{status_url}?{qs}", headers)
                                 
@@ -94,13 +88,18 @@ def render_ar_page():
                                 log_activity("KSA", "AR", "Auto-Check Status", str(status_resp.status_code), status_curl)
                                 
                                 st.success("Status retrieved!")
-                                col3, col4 = st.columns(2)
-                                with col3:
+                                
+                                if status_resp.status_code in [200, 202]:
                                     with st.expander("View Status Response", expanded=True):
                                         st.json(status_resp.json())
-                                with col4:
-                                    with st.expander("Copy Status cURL"):
-                                        st.code(status_curl, language="bash")
+                                else:
+                                    col3, col4 = st.columns(2)
+                                    with col3:
+                                        with st.expander("View Status Response", expanded=True):
+                                            st.json(status_resp.json())
+                                    with col4:
+                                        with st.expander("Failed: Copy Status cURL", expanded=True):
+                                            st.code(status_curl, language="bash")
                                 
                     except json.JSONDecodeError:
                         st.write(resp.text)
@@ -116,7 +115,6 @@ def render_ar_page():
         bulk_inv_num = col1.text_input("Invoice Number (Optional)")
         bulk_inv_type = col2.text_input("Invoice Type (e.g., INV)")
         bulk_issue_date = col3.date_input("Issue Date").strftime('%Y-%m-%d')
-        
         unique_ids_input = st.text_area("Enter Unique IDs (Separate multiple IDs with a comma)")
         
         if st.button("Fetch Bulk Data"):
@@ -134,8 +132,7 @@ def render_ar_page():
                 
             if unique_ids_input:
                 uids = [uid.strip() for uid in unique_ids_input.split(',') if uid.strip()]
-                for uid in uids:
-                    invoices_array.append({"uniqueId": uid})
+                for uid in uids: invoices_array.append({"uniqueId": uid})
                     
             payload = {"Invoices": invoices_array}
             
@@ -154,13 +151,17 @@ def render_ar_page():
                         
                         st.success(f"Status: {resp.status_code}")
                         
-                        colA, colB = st.columns(2)
-                        with colA:
+                        if resp.status_code in [200, 202]:
                             with st.expander("View Response", expanded=True):
                                 st.json(resp.json())
-                        with colB:
-                            with st.expander("Copy Executed cURL"):
-                                st.code(bulk_curl, language="bash")
+                        else:
+                            colA, colB = st.columns(2)
+                            with colA:
+                                with st.expander("View Response", expanded=True):
+                                    st.json(resp.json())
+                            with colB:
+                                with st.expander("Failed: Copy Executed cURL", expanded=True):
+                                    st.code(bulk_curl, language="bash")
                 except Exception as e:
                     log_activity("KSA", "AR", "Get Bulk", "ERROR", bulk_curl)
                     st.error(f"Error: {e}")
@@ -184,7 +185,6 @@ def render_ar_page():
                     }
                     files = {"file": (uploaded_file.name, uploaded_file.getvalue(), "application/xml")}
                     
-                    # Manually construct cURL for multipart/form-data
                     xml_curl = f"curl --location --request POST '{url}' \\\n"
                     for k, v in headers.items(): xml_curl += f"--header '{k}: {v}' \\\n"
                     xml_curl += f"--form 'file=@\"{uploaded_file.name}\"'"
@@ -198,16 +198,19 @@ def render_ar_page():
                         
                         st.success(f"Status: {resp.status_code}")
                         
-                        colA, colB = st.columns(2)
-                        with colA:
+                        if resp.status_code in [200, 202]:
                             with st.expander("View Response", expanded=True):
-                                try:
-                                    st.json(resp.json())
-                                except:
-                                    st.write(resp.text)
-                        with colB:
-                            with st.expander("Copy Executed cURL"):
-                                st.code(xml_curl, language="bash")
+                                try: st.json(resp.json())
+                                except: st.write(resp.text)
+                        else:
+                            colA, colB = st.columns(2)
+                            with colA:
+                                with st.expander("View Response", expanded=True):
+                                    try: st.json(resp.json())
+                                    except: st.write(resp.text)
+                            with colB:
+                                with st.expander("Failed: Copy Executed cURL", expanded=True):
+                                    st.code(xml_curl, language="bash")
                                 
                 except Exception as e:
                     track_event("api_call_error", {"region": "KSA", "flow": "AR", "error_type": str(type(e).__name__)})
