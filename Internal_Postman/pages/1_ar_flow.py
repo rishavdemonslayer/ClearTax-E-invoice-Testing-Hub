@@ -1,5 +1,4 @@
 import streamlit as st
-
 if "region" not in st.session_state:
     st.warning("Please go to Home and select a region.")
     st.stop()
