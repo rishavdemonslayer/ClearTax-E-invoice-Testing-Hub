@@ -37,20 +37,6 @@ if uploaded_file is not None:
     except Exception:
         st.sidebar.error("Invalid JSON file")
 
-st.sidebar.markdown("---")
-st.sidebar.markdown("### Session History")
-if st.session_state["session_log"]:
-    for log in reversed(st.session_state["session_log"]):
-        with st.sidebar.expander(f"{log['Time']} | {log['Region']} {log['Flow']} | {log['Status']}"):
-            st.markdown(f"**Action:** {log['Action']}")
-            st.code(log['cURL'], language="bash")
-    
-    if st.sidebar.button("Clear History", use_container_width=True):
-        st.session_state["session_log"] = []
-        st.rerun()
-else:
-    st.sidebar.info("No activity recorded.")
-
 if st.session_state["region"] == "FR":
     from regions.fr.home import render_home_page
     render_home_page()
