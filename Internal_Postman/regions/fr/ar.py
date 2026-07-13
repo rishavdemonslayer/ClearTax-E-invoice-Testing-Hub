@@ -47,7 +47,7 @@ def render_ar_page():
             payload = {"documents": [doc_obj], "schema": "CLEAR_UNIFIED_SCHEMA"}
             preview_curl = generate_curl("POST", url, headers, payload)
             
-            with st.expander("Preview Request cURL"):
+            with st.expander("Preview Request cURL", expanded=False):
                 st.code(preview_curl, language="bash")
         except json.JSONDecodeError:
             st.info("Paste valid JSON to preview cURL.")
@@ -67,13 +67,8 @@ def render_ar_page():
                     
                     try:
                         resp_data = resp.json()
-                        col1, col2 = st.columns(2)
-                        with col1:
-                            with st.expander("View Submit Response", expanded=True):
-                                st.json(resp_data)
-                        with col2:
-                            with st.expander("Copy Executed cURL"):
-                                st.code(preview_curl, language="bash")
+                        with st.expander("View Submit Response", expanded=True):
+                            st.json(resp_data)
                             
                         doc_id = None
                         if "DocumentResponses" in resp_data and len(resp_data["DocumentResponses"]) > 0:
@@ -90,13 +85,17 @@ def render_ar_page():
                             log_activity("FR", "AR", "Auto-Check Status", str(status_resp.status_code), status_curl)
                             st.success("Status retrieved!")
                             
-                            col3, col4 = st.columns(2)
-                            with col3:
+                            if status_resp.status_code in [200, 202]:
                                 with st.expander("View Status Response", expanded=True):
                                     st.json(status_resp.json())
-                            with col4:
-                                with st.expander("Copy Status cURL"):
-                                    st.code(status_curl, language="bash")
+                            else:
+                                col3, col4 = st.columns(2)
+                                with col3:
+                                    with st.expander("View Status Response", expanded=True):
+                                        st.json(status_resp.json())
+                                with col4:
+                                    with st.expander("Failed: Copy Status cURL", expanded=True):
+                                        st.code(status_curl, language="bash")
                     except json.JSONDecodeError:
                         st.write(resp.text)
             except Exception as e:
@@ -122,7 +121,7 @@ def render_ar_page():
             payload = {"documents": [doc_obj], "schema": "CLEAR_UNIFIED_SCHEMA"}
             ereport_curl = generate_curl("POST", f"{url}?einvoice-type={inv_type}", headers, payload)
             
-            with st.expander("Preview Request cURL"):
+            with st.expander("Preview Request cURL", expanded=False):
                 st.code(ereport_curl, language="bash")
         except json.JSONDecodeError:
             st.info("Paste valid JSON to preview cURL.")
@@ -140,16 +139,19 @@ def render_ar_page():
                     log_activity("FR", "AR", "E-Reporting Upload", str(resp.status_code), ereport_curl)
                     st.success(f"Status: {resp.status_code}")
                     
-                    colA, colB = st.columns(2)
-                    with colA:
+                    if resp.status_code in [200, 202]:
                         with st.expander("View Response", expanded=True):
-                            try:
-                                st.json(resp.json())
-                            except:
-                                st.write(resp.text)
-                    with colB:
-                        with st.expander("Copy Executed cURL"):
-                            st.code(ereport_curl, language="bash")
+                            try: st.json(resp.json())
+                            except: st.write(resp.text)
+                    else:
+                        colA, colB = st.columns(2)
+                        with colA:
+                            with st.expander("View Response", expanded=True):
+                                try: st.json(resp.json())
+                                except: st.write(resp.text)
+                        with colB:
+                            with st.expander("Failed: Copy Executed cURL", expanded=True):
+                                st.code(ereport_curl, language="bash")
             except Exception as e:
                 log_activity("FR", "AR", "E-Reporting Upload", "ERROR", ereport_curl)
                 st.error(f"Error: {e}")
@@ -172,13 +174,17 @@ def render_ar_page():
                         log_activity("FR", "AR", "Manual Check Status", str(resp.status_code), status_curl)
                         st.success(f"Status: {resp.status_code}")
                         
-                        colA, colB = st.columns(2)
-                        with colA:
+                        if resp.status_code in [200, 202]:
                             with st.expander("View Response", expanded=True):
                                 st.json(resp.json())
-                        with colB:
-                            with st.expander("Copy Executed cURL"):
-                                st.code(status_curl, language="bash")
+                        else:
+                            colA, colB = st.columns(2)
+                            with colA:
+                                with st.expander("View Response", expanded=True):
+                                    st.json(resp.json())
+                            with colB:
+                                with st.expander("Failed: Copy Executed cURL", expanded=True):
+                                    st.code(status_curl, language="bash")
                 except Exception as e:
                     log_activity("FR", "AR", "Manual Check Status", "ERROR", status_curl)
                     st.error(f"Error: {e}")
