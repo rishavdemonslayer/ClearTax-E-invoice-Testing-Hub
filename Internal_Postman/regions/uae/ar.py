@@ -41,7 +41,7 @@ def render_ar_page():
             payload = {"documents": [{"documentData": b64_str, "documentFormat": "JSON"}], "schema": "CLEAR_UNIFIED_SCHEMA"}
             preview_curl = generate_curl("POST", url, headers, payload)
             
-            with st.expander("Preview Request cURL"):
+            with st.expander("Preview Request cURL", expanded=False):
                 st.code(preview_curl, language="bash")
         except json.JSONDecodeError:
             st.info("Paste valid JSON to preview cURL.")
@@ -64,13 +64,9 @@ def render_ar_page():
                 log_activity("UAE", "AR", "Send Document", str(response.status_code), preview_curl)
                 st.success(f"Status: {response.status_code}")
                 
-                col1, col2 = st.columns(2)
-                with col1:
-                    with st.expander("View Response", expanded=True):
-                        st.json(resp_data)
-                with col2:
-                    with st.expander("Copy Executed cURL"):
-                        st.code(preview_curl, language="bash")
+                # Render full width since pre-flight cURL is already accessible
+                with st.expander("View Response", expanded=True):
+                    st.json(resp_data)
                     
                 docs = resp_data.get("DocumentResponses", [])
                 if docs and docs[0].get("DocumentId"):
@@ -90,13 +86,18 @@ def render_ar_page():
                     log_activity("UAE", "AR", "Auto-Check Status", str(status_resp.status_code), status_curl)
                     st.success("Status retrieved")
                     
-                    col3, col4 = st.columns(2)
-                    with col3:
+                    # Conditionally show cURL only on failure
+                    if status_resp.status_code in [200, 202]:
                         with st.expander("View Status Response", expanded=True):
                             st.json(status_resp.json())
-                    with col4:
-                        with st.expander("Copy Status cURL"):
-                            st.code(status_curl, language="bash")
+                    else:
+                        col3, col4 = st.columns(2)
+                        with col3:
+                            with st.expander("View Status Response", expanded=True):
+                                st.json(status_resp.json())
+                        with col4:
+                            with st.expander("Failed: Copy Status cURL", expanded=True):
+                                st.code(status_curl, language="bash")
 
             except Exception as e:
                 track_event("api_call_error", {"region": "UAE", "flow": "AR", "error_type": str(type(e).__name__)})
@@ -129,18 +130,19 @@ def render_ar_page():
                         track_event("api_call_completed", {"region": "UAE", "flow": "AR", "status_code": status_resp.status_code, "execution_time": round(time.time() - start_time, 2)})
                         log_activity("UAE", "AR", "Manual Check Status", str(status_resp.status_code), status_curl)
                         
-                        if status_resp.status_code == 200:
+                        if status_resp.status_code in [200, 202]:
                             st.success("Status retrieved successfully.")
-                        else:
-                            st.error(f"Failed. Status: {status_resp.status_code}")
-                            
-                        colA, colB = st.columns(2)
-                        with colA:
                             with st.expander("View Response", expanded=True):
                                 st.json(status_resp.json())
-                        with colB:
-                            with st.expander("Copy Executed cURL"):
-                                st.code(status_curl, language="bash")
+                        else:
+                            st.error(f"Failed. Status: {status_resp.status_code}")
+                            colA, colB = st.columns(2)
+                            with colA:
+                                with st.expander("View Response", expanded=True):
+                                    st.json(status_resp.json())
+                            with colB:
+                                with st.expander("Failed: Copy Executed cURL", expanded=True):
+                                    st.code(status_curl, language="bash")
                         
                     except Exception as e:
                         track_event("api_call_error", {"region": "UAE", "flow": "AR", "error_type": str(type(e).__name__)})
