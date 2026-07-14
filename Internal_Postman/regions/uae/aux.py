@@ -1,6 +1,7 @@
 import streamlit as st
 import requests
 from utils.tracker import track_event
+from utils.helpers import generate_curl, log_activity
 from streamlit_pdf_viewer import pdf_viewer
 
 def render_aux_page():
@@ -23,22 +24,34 @@ def render_aux_page():
         if st.button("Fetch PDF"):
             track_event("api_call_attempted", {"region": "UAE", "flow": "AUX", "action": "download_pdf"})
             if doc_id_pdf:
+                url = "https://api-sandbox.mea.cleartax.com/einvoice/v1/documents/print"
+                headers = {"x-cleartax-auth-token": auth_token, "x-clear-trn": trn_number, "x-clear-country-code": "ae", "x-clear-branch": branch, "Content-Type": "application/json"}
+                params = {"document-id": doc_id_pdf.strip(), "einvoice-type": einvoice_type_pdf}
+                
+                qs = "&".join([f"{k}={v}" for k, v in params.items()])
+                curl_command = generate_curl("GET", f"{url}?{qs}", headers)
+                
                 with st.spinner("Downloading PDF..."):
-                    url = "https://api-sandbox.mea.cleartax.com/einvoice/v1/documents/print"
-                    headers = {"x-cleartax-auth-token": auth_token, "x-clear-trn": trn_number, "x-clear-country-code": "ae", "x-clear-branch": branch, "Content-Type": "application/json"}
-                    params = {"document-id": doc_id_pdf.strip(), "einvoice-type": einvoice_type_pdf}
                     try:
                         resp = requests.get(url, headers=headers, params=params, timeout=15)
+                        log_activity("UAE", "AUX", "Download PDF", str(resp.status_code), curl_command)
+                        
                         if resp.status_code == 200:
                             st.success("PDF fetched successfully!")
                             st.download_button("Download PDF", data=resp.content, file_name=f"{doc_id_pdf}.pdf", mime="application/pdf")
-                            
                             st.write("### PDF Preview")
                             pdf_viewer(input=resp.content, width=700)
                         else:
                             st.error(f"Failed. Status: {resp.status_code}")
-                            st.write(resp.text)
+                            colA, colB = st.columns(2)
+                            with colA:
+                                with st.expander("View Response", expanded=True):
+                                    st.write(resp.text)
+                            with colB:
+                                with st.expander("Failed: Copy Executed cURL", expanded=True):
+                                    st.code(curl_command, language="bash")
                     except Exception as e:
+                        log_activity("UAE", "AUX", "Download PDF", "ERROR", curl_command)
                         st.error(f"Error: {e}")
 
     with tab2:
@@ -60,27 +73,48 @@ def render_aux_page():
             
             if addr:
                 contacts.append({"Email": addr.strip(), "EmailRecipientType": rec_type})
+
+        url = "https://api-sandbox.mea.cleartax.com/einvoice/v1/emails/send"
+        headers = {"x-cleartax-auth-token": auth_token, "x-clear-trn": trn_number, "x-clear-country-code": "ae", "x-clear-branch": branch, "x-einvoice-type": einvoice_type_email, "Content-Type": "application/json"}
+        params = {"einvoice-type": einvoice_type_email}
+        payload = {
+            "Attachments": {"documentIds": [email_doc_id.strip() if email_doc_id else ""], "printTemplateId": "2"},
+            "PreviewDetails": {
+                "Template": {"Id": "invoice_generate_template_ae", "Type": "INVOICE_GENERATED", "Subject": "Invoice", "Content": "Please find attached."},
+                "CounterParties": [{"Contacts": contacts}]
+            }
+        }
+        
+        preview_curl = generate_curl("POST", f"{url}?einvoice-type={einvoice_type_email}", headers, payload)
+        with st.expander("Preview Request cURL", expanded=False):
+            st.code(preview_curl, language="bash")
         
         if st.button("Send Email", type="primary"):
             track_event("api_call_attempted", {"region": "UAE", "flow": "AUX", "action": "send_email"})
             
             if email_doc_id and contacts:
                 with st.spinner("Sending..."):
-                    url = "https://api-sandbox.mea.cleartax.com/einvoice/v1/emails/send"
-                    headers = {"x-cleartax-auth-token": auth_token, "x-clear-trn": trn_number, "x-clear-country-code": "ae", "x-clear-branch": branch, "x-einvoice-type": einvoice_type_email, "Content-Type": "application/json"}
-                    params = {"einvoice-type": einvoice_type_email}
-                    
-                    payload = {
-                        "Attachments": {"documentIds": [email_doc_id.strip()], "printTemplateId": "2"},
-                        "PreviewDetails": {
-                            "Template": {"Id": "invoice_generate_template_ae", "Type": "INVOICE_GENERATED", "Subject": "Invoice", "Content": "Please find attached."},
-                            "CounterParties": [{"Contacts": contacts}]
-                        }
-                    }
                     try:
                         resp = requests.post(url, headers=headers, params=params, json=payload, timeout=15)
-                        st.success(f"Status: {resp.status_code}")
+                        log_activity("UAE", "AUX", "Send Email", str(resp.status_code), preview_curl)
+                        
+                        if resp.status_code in [200, 202]:
+                            st.success(f"Status: {resp.status_code}")
+                            with st.expander("View Response", expanded=True):
+                                try: st.json(resp.json())
+                                except: st.write(resp.text)
+                        else:
+                            st.error(f"Failed. Status: {resp.status_code}")
+                            colA, colB = st.columns(2)
+                            with colA:
+                                with st.expander("View Response", expanded=True):
+                                    try: st.json(resp.json())
+                                    except: st.write(resp.text)
+                            with colB:
+                                with st.expander("Failed: Copy Executed cURL", expanded=True):
+                                    st.code(preview_curl, language="bash")
                     except Exception as e:
+                        log_activity("UAE", "AUX", "Send Email", "ERROR", preview_curl)
                         st.error(f"Error: {e}")
             else:
                 st.warning("Please provide a Document ID and at least one valid email address.")
@@ -91,15 +125,31 @@ def render_aux_page():
         if st.button("Generate Token"):
             track_event("api_call_attempted", {"region": "UAE", "flow": "AUX", "action": "generate_token"})
             if client_secret:
+                url = "https://api-sandbox.mea.cleartax.com/integration/v1/authz/token"
+                headers = {"x-clear-client-secret": client_secret.strip()}
+                curl_command = generate_curl("GET", url, headers)
+                
                 with st.spinner("Requesting..."):
-                    url = "https://api-sandbox.mea.cleartax.com/integration/v1/authz/token"
-                    headers = {"x-clear-client-secret": client_secret.strip()}
                     try:
                         resp = requests.get(url, headers=headers, timeout=15)
+                        log_activity("UAE", "AUX", "Generate Token", str(resp.status_code), curl_command)
+                        
                         if resp.status_code == 200:
                             st.success("Success!")
-                            st.json(resp.json())
+                            with st.expander("View Response", expanded=True):
+                                st.json(resp.json())
                         else:
-                            st.error("Failed.")
+                            st.error(f"Failed. Status: {resp.status_code}")
+                            colA, colB = st.columns(2)
+                            with colA:
+                                with st.expander("View Response", expanded=True):
+                                    try: st.json(resp.json())
+                                    except: st.write(resp.text)
+                            with colB:
+                                with st.expander("Failed: Copy Executed cURL", expanded=True):
+                                    st.code(curl_command, language="bash")
                     except Exception as e:
+                        log_activity("UAE", "AUX", "Generate Token", "ERROR", curl_command)
                         st.error(f"Error: {e}")
+            else:
+                st.warning("Please provide a Client Secret.")
