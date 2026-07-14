@@ -11,7 +11,7 @@ st.markdown("---")
 if "session_log" not in st.session_state or not st.session_state["session_log"]:
     st.info("No API calls have been made in this session yet.")
 else:
-    # Action Row (Export and Clear actions)
+    # Action Row: Exports and Clear
     col_csv, col_json, col_space, col_clear = st.columns([1.5, 1.5, 6, 1.5])
     
     df = pd.DataFrame(st.session_state["session_log"])
