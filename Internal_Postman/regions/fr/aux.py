@@ -2,8 +2,8 @@ import streamlit as st
 import requests
 import pandas as pd
 from utils.tracker import track_event
+from utils.helpers import generate_curl, log_activity
 
-# Pre-defined France PPF Reason Codes
 REFUSE_CODES = ["MONTANTTOTAL_ERR", "CALCUL_ERR", "TX_TVA_ERR", "PU_ERR", "REM_ERR", "CMD_ERR", "QTE_ERR", "ART_ERR", "QUALITE_ERR", "LIVR_INCOMP", "REF_CT_ABSENT", "REF_ERR", "SIRET_ERR", "COORD_BANC_ERR", "CODE_ROUTAGE_ERR", "ADR_ERR", "NON_CONFORME", "MODPAI_ERR", "DEST_ERR", "EMMET_INC", "TRANSAC_INC", "CONTRAT_TERM", "DOUBLON", "DOUBLE_FACT"]
 DISPUTE_CODES = [c for c in REFUSE_CODES if c != "COORD_BANC_ERR"] + ["AUTRE"]
 SUSPEND_CODES = ["JUSTIF_ABS", "MONTANTTOTAL_ERR", "CMD_ERR", "REF_CT_ABSENT"]
@@ -37,7 +37,6 @@ def render_aux_page():
     
     st.markdown("---")
     
-    # Dynamic Payload Builder
     reason_codes = []
     comment = ""
     vat_split_data = []
@@ -53,6 +52,27 @@ def render_aux_page():
         edited_df = st.data_editor(df, num_rows="dynamic", use_container_width=True)
         vat_split_data = edited_df.to_dict('records')
 
+    action_data = {}
+    if action_type in ["DISPUTE", "SUSPEND", "REFUSE"]:
+        action_data["reasonCodes"] = reason_codes
+        if comment: action_data["comment"] = comment.strip()
+    elif action_type == "CONFIRM_PAYMENT":
+        action_data["vatRateSplit"] = vat_split_data
+
+    payload = {
+        "documentId": doc_id.strip() if doc_id else "",
+        "actionType": action_type,
+        "actionData": action_data
+    }
+
+    url = "https://api-sandbox.fr.cleartax.com/einvoice/v1/action"
+    headers = get_fr_headers(inv_type)
+    
+    preview_curl = generate_curl("POST", f"{url}?einvoice-type={inv_type}", headers, payload)
+    
+    with st.expander("Preview Request cURL", expanded=False):
+        st.code(preview_curl, language="bash")
+
     if st.button("Submit Action", type="primary"):
         track_event("api_call_attempted", {"region": "FR", "flow": "LIFECYCLE", "action": action_type})
         
@@ -60,7 +80,6 @@ def render_aux_page():
             st.error("Document ID is required.")
             st.stop()
             
-        action_data = {}
         if action_type in ["DISPUTE", "SUSPEND", "REFUSE"]:
             if not reason_codes:
                 st.warning("At least one Reason Code is required.")
@@ -68,36 +87,28 @@ def render_aux_page():
             if action_type in ["SUSPEND", "REFUSE"] and not comment.strip():
                 st.warning("Comment is mandatory for Suspend and Refuse actions.")
                 st.stop()
-            action_data["reasonCodes"] = reason_codes
-            if comment: action_data["comment"] = comment.strip()
-            
-        elif action_type == "CONFIRM_PAYMENT":
-            action_data["vatRateSplit"] = vat_split_data
-
-        payload = {
-            "documentId": doc_id.strip(),
-            "actionType": action_type,
-            "actionData": action_data
-        }
-        
-        with st.expander("View Request Payload"):
-            st.json(payload)
 
         try:
-            headers = get_fr_headers(inv_type)
-            url = "https://api-sandbox.fr.cleartax.com/einvoice/v1/action"
-            
             with st.spinner("Processing action..."):
                 resp = requests.post(url, headers=headers, params={"einvoice-type": inv_type}, json=payload, timeout=15)
+                log_activity("FR", "LIFECYCLE", f"Action: {action_type}", str(resp.status_code), preview_curl)
                 
                 if str(resp.status_code).startswith("2"):
                     st.success(f"Status: {resp.status_code}")
+                    with st.expander("View Response", expanded=True):
+                        try: st.json(resp.json())
+                        except: st.write(resp.text)
                 else:
                     st.error(f"Failed. Status: {resp.status_code}")
-                
-                try:
-                    st.json(resp.json())
-                except:
-                    st.write(resp.text)
+                    colA, colB = st.columns(2)
+                    with colA:
+                        with st.expander("View Response", expanded=True):
+                            try: st.json(resp.json())
+                            except: st.write(resp.text)
+                    with colB:
+                        with st.expander("Failed: Copy Executed cURL", expanded=True):
+                            st.code(preview_curl, language="bash")
+                            
         except Exception as e:
+            log_activity("FR", "LIFECYCLE", f"Action: {action_type}", "ERROR", preview_curl)
             st.error(f"Error: {e}")
