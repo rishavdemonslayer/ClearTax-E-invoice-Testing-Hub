@@ -12,4 +12,5 @@ elif st.session_state["region"] == "KSA":
 elif st.session_state["region"] == "FR":
     from regions.fr.ar import render_ar_page
     render_ar_page()
+    
 
