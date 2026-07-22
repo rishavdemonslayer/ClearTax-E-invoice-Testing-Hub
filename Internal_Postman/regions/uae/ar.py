@@ -33,7 +33,15 @@ def render_ar_page():
         def load_ar_template():
             selected = st.session_state[f"{REGION}_template_dropdown"]
             if "───" not in selected:
-                st.session_state[f"{REGION}_ar_payload"] = AR_TEMPLATES[REGION][selected]
+                raw_payload = AR_TEMPLATES[REGION][selected]
+                try:
+                    # Attempt to parse and pretty-print the JSON
+                    parsed_json = json.loads(raw_payload)
+                    pretty_payload = json.dumps(parsed_json, indent=4)
+                    st.session_state[f"{REGION}_ar_payload"] = pretty_payload
+                except json.JSONDecodeError:
+                    # If it's a blank template or invalid JSON, just load it as-is
+                    st.session_state[f"{REGION}_ar_payload"] = raw_payload
 
         st.selectbox(
             "Load Sample Payload",
