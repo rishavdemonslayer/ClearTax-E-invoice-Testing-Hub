@@ -209,3 +209,6 @@ else:
             with col_replay:
                 if st.button("Inspect & Replay", key=f"replay_btn_{idx}", use_container_width=True):
                     replay_request_dialog(log)
+
+
+
