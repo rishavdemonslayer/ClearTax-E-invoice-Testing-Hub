@@ -14,3 +14,4 @@ elif st.session_state["region"] == "UAE":
 elif st.session_state["region"] == "KSA":
     from regions.ksa.aux import render_aux_page
     render_aux_page()
+    
