@@ -14,3 +14,4 @@ elif st.session_state["region"] == "FR":
     render_ar_page()
     
 
+
