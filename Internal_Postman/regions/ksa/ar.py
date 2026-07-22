@@ -4,6 +4,7 @@ import json
 import time
 from utils.tracker import track_event
 from utils.helpers import generate_curl, log_activity
+from utils.templates import AR_TEMPLATES
 
 def render_ar_page():
     if not st.session_state.get("ksa_auth_token") or not st.session_state.get("ksa_vat"):
@@ -19,7 +20,41 @@ def render_ar_page():
 
     with tab1:
         st.subheader("Generate E-Invoice")
-        json_input = st.text_area("Invoice JSON", height=300, value="{}")
+        
+        # --- START TEMPLATE LOGIC ---
+        REGION = "KSA"
+        
+        if f"{REGION}_ar_payload" not in st.session_state:
+            st.session_state[f"{REGION}_ar_payload"] = AR_TEMPLATES[REGION]["Custom / Blank"]
+
+        def load_ar_template():
+            selected = st.session_state[f"{REGION}_template_dropdown"]
+            # Safely ignore dropdown subheaders
+            if "───" not in selected:
+                raw_payload = AR_TEMPLATES[REGION][selected]
+                try:
+                    # Parse and pretty-print the JSON automatically
+                    parsed_json = json.loads(raw_payload)
+                    pretty_payload = json.dumps(parsed_json, indent=4)
+                    st.session_state[f"{REGION}_ar_payload"] = pretty_payload
+                except json.JSONDecodeError:
+                    # Fallback for blank/invalid JSON strings
+                    st.session_state[f"{REGION}_ar_payload"] = raw_payload
+
+        st.selectbox(
+            "Load Sample Payload",
+            options=list(AR_TEMPLATES[REGION].keys()),
+            key=f"{REGION}_template_dropdown",
+            on_change=load_ar_template
+        )
+
+        json_input = st.text_area(
+            "Invoice JSON", 
+            height=300, 
+            key=f"{REGION}_ar_payload"
+        )
+        # --- END TEMPLATE LOGIC ---
+        
         call_type = st.radio("API Method", ["Synchronous", "Asynchronous"])
 
         base_url = "https://api-sandbox.cleartax.com/middle-east/ksa/einvoicing/v2/einvoices/generate"
