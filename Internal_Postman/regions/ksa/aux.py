@@ -36,6 +36,15 @@ def render_aux_page():
             "OrganizationUnitName": org_name.strip()
         }
 
+        # Construct dictionary for the replay modal.
+        request_details = {
+            "method": "POST",
+            "url": url,
+            "headers": headers,
+            "json": payload if (new_vat or vat_display or branch_name or org_name) else {},
+            "params": {}
+        }
+
         if new_vat or vat_display or branch_name or org_name:
             preview_curl = generate_curl("POST", url, headers, payload)
         else:
@@ -51,13 +60,15 @@ def render_aux_page():
                 try:
                     with st.spinner("Adding unit..."):
                         resp = requests.post(url, headers=headers, json=payload, timeout=15)
-                        log_activity("KSA", "AUX", "Add Business Unit", str(resp.status_code), preview_curl)
+                        log_activity("KSA", "AUX", "Add Business Unit", str(resp.status_code), preview_curl, request_details)
                         
                         if resp.status_code in [200, 201]:
                             st.success(f"Success! Status: {resp.status_code}")
                             with st.expander("View Response", expanded=True):
-                                try: st.json(resp.json())
-                                except: st.write(resp.text)
+                                try:
+                                    st.json(resp.json())
+                                except ValueError:
+                                    st.write(resp.text)
                         else:
                             st.error(f"Failed. Status: {resp.status_code}")
                             colA, colB = st.columns(2)
@@ -68,7 +79,7 @@ def render_aux_page():
                                 with st.expander("Failed: Copy Executed cURL", expanded=True):
                                     st.code(preview_curl, language="bash")
                 except Exception as e:
-                    log_activity("KSA", "AUX", "Add Business Unit", "ERROR", preview_curl)
+                    log_activity("KSA", "AUX", "Add Business Unit", "ERROR", preview_curl, request_details)
                     st.error(f"Error: {e}")
             else:
                 st.warning("Please fill out all fields to add a business unit.")
@@ -83,12 +94,22 @@ def render_aux_page():
             if client_secret:
                 url = "https://api-sandbox.cleartax.com/integration/v1/authz/token"
                 headers = {"x-clear-client-secret": client_secret.strip()}
+                
+                # Construct dictionary for the replay modal.
+                request_details = {
+                    "method": "GET",
+                    "url": url,
+                    "headers": headers,
+                    "json": None,
+                    "params": {}
+                }
+                
                 curl_command = generate_curl("GET", url, headers)
                 
                 try:
                     with st.spinner("Requesting new token..."):
                         resp = requests.get(url, headers=headers, timeout=15)
-                        log_activity("KSA", "AUX", "Generate Token", str(resp.status_code), curl_command)
+                        log_activity("KSA", "AUX", "Generate Token", str(resp.status_code), curl_command, request_details)
                         
                         if resp.status_code == 200:
                             st.success("Token generated successfully!")
@@ -104,7 +125,7 @@ def render_aux_page():
                                 with st.expander("Failed: Copy Executed cURL", expanded=True):
                                     st.code(curl_command, language="bash")
                 except Exception as e:
-                    log_activity("KSA", "AUX", "Generate Token", "ERROR", curl_command)
+                    log_activity("KSA", "AUX", "Generate Token", "ERROR", curl_command, request_details)
                     st.error(f"Error: {e}")
             else:
                 st.warning("Client secret not found. Navigate to the KSA home page to configure it.")
