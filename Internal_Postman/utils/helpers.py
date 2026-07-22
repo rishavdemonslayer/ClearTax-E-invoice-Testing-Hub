@@ -11,15 +11,16 @@ def generate_curl(method, url, headers, payload=None):
         curl_cmd += f"--data-raw '{payload_str}'"
     return curl_cmd.strip()
 
-def log_activity(region, flow, action, status, curl_cmd):
+def log_activity(region, flow, action, status, curl_cmd, request_details=None):
     if "session_log" not in st.session_state:
         st.session_state["session_log"] = []
-    
-    st.session_state["session_log"].append({
+        
+    st.session_state["session_log"].insert(0, {
         "Time": datetime.now().strftime("%H:%M:%S"),
         "Region": region,
         "Flow": flow,
         "Action": action,
         "Status": status,
-        "cURL": curl_cmd
+        "cURL": curl_cmd,
+        "request_details": request_details or {}
     })
