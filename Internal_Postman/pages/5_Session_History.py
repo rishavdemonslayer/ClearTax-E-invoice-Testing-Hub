@@ -173,7 +173,7 @@ else:
             
             # 4. The Native Button
             with c4:
-                if st.button("🔍 Inspect & Replay", key=f"replay_{idx}", use_container_width=True):
+                if st.button("Inspect & Replay", key=f"replay_{idx}", use_container_width=True):
                     replay_request_dialog(log)
                     
             # 5. Export Checkbox
