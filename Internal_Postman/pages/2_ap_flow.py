@@ -14,3 +14,4 @@ elif st.session_state["region"] == "UAE":
 elif st.session_state["region"] == "KSA":
     from regions.ksa.ap import render_ap_page
     render_ap_page()
+    
