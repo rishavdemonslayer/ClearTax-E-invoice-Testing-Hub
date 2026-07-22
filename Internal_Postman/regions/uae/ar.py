@@ -5,6 +5,7 @@ import base64
 import time
 from utils.tracker import track_event
 from utils.helpers import generate_curl, log_activity
+from utils.templates import AR_TEMPLATES
 
 def convert_json_to_b64(data_dict):
     json_str = json.dumps(data_dict)
@@ -24,7 +25,28 @@ def render_ar_page():
 
     with tab1:
         st.subheader("Send New Invoice")
-        json_input = st.text_area("Invoice JSON", height=300, value="{}")
+        REGION = "UAE"
+        
+        if f"{REGION}_ar_payload" not in st.session_state:
+            st.session_state[f"{REGION}_ar_payload"] = AR_TEMPLATES[REGION]["Custom / Blank"]
+
+        def load_ar_template():
+            selected = st.session_state[f"{REGION}_template_dropdown"]
+            if "───" not in selected:
+                st.session_state[f"{REGION}_ar_payload"] = AR_TEMPLATES[REGION][selected]
+
+        st.selectbox(
+            "Load Sample Payload",
+            options=list(AR_TEMPLATES[REGION].keys()),
+            key=f"{REGION}_template_dropdown",
+            on_change=load_ar_template
+        )
+
+        json_input = st.text_area(
+            "Invoice JSON", 
+            height=300, 
+            key=f"{REGION}_ar_payload"
+        )
 
         url = "https://api-sandbox.mea.cleartax.com/einvoice/v1/documents/send?einvoice-type=SALES"
         headers = {
@@ -63,8 +85,7 @@ def render_ar_page():
                 track_event("api_call_completed", {"region": "UAE", "flow": "AR", "status_code": response.status_code, "execution_time": round(time.time() - start_time, 2)})
                 log_activity("UAE", "AR", "Send Document", str(response.status_code), preview_curl)
                 st.success(f"Status: {response.status_code}")
-                
-                # Render full width since pre-flight cURL is already accessible
+
                 with st.expander("View Response", expanded=True):
                     st.json(resp_data)
                     
