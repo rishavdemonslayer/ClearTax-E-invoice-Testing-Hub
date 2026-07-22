@@ -7,6 +7,7 @@ from utils.tracker import track_event
 from utils.helpers import generate_curl, log_activity
 from utils.templates import AR_TEMPLATES
 
+# Encode JSON payload to Base64 format.
 def convert_json_to_b64(data_dict):
     json_str = json.dumps(data_dict)
     return base64.b64encode(json_str.encode('utf-8')).decode('utf-8')
@@ -35,12 +36,12 @@ def render_ar_page():
             if "───" not in selected:
                 raw_payload = AR_TEMPLATES[REGION][selected]
                 try:
-                    # Attempt to parse and pretty-print the JSON
+                    # Attempt to parse and pretty-print the JSON.
                     parsed_json = json.loads(raw_payload)
                     pretty_payload = json.dumps(parsed_json, indent=4)
                     st.session_state[f"{REGION}_ar_payload"] = pretty_payload
                 except json.JSONDecodeError:
-                    # If it's a blank template or invalid JSON, just load it as-is
+                    # Fallback to raw payload if JSON is invalid or blank.
                     st.session_state[f"{REGION}_ar_payload"] = raw_payload
 
         st.selectbox(
@@ -56,7 +57,8 @@ def render_ar_page():
             key=f"{REGION}_ar_payload"
         )
 
-        url = "https://api-sandbox.mea.cleartax.com/einvoice/v1/documents/send?einvoice-type=SALES"
+        url = "https://api-sandbox.mea.cleartax.com/einvoice/v1/documents/send"
+        params = {"einvoice-type": "SALES"}
         headers = {
             "x-cleartax-auth-token": auth_token, 
             "x-clear-country-code": "ae", 
@@ -69,13 +71,25 @@ def render_ar_page():
             invoice_data = json.loads(json_input)
             b64_str = convert_json_to_b64(invoice_data)
             payload = {"documents": [{"documentData": b64_str, "documentFormat": "JSON"}], "schema": "CLEAR_UNIFIED_SCHEMA"}
-            preview_curl = generate_curl("POST", url, headers, payload)
+            
+            # Construct dictionary for the replay modal.
+            request_details = {
+                "method": "POST",
+                "url": url,
+                "headers": headers,
+                "json": payload,
+                "params": params
+            }
+            
+            qs = "&".join([f"{k}={v}" for k, v in params.items()])
+            preview_curl = generate_curl("POST", f"{url}?{qs}", headers, payload)
             
             with st.expander("Preview Request cURL", expanded=False):
                 st.code(preview_curl, language="bash")
         except json.JSONDecodeError:
             st.info("Paste valid JSON to preview cURL.")
             payload = None
+            request_details = None
 
         if st.button("Send to ClearTax UAE", type="primary"):
             if not payload:
@@ -87,11 +101,11 @@ def render_ar_page():
             
             try:
                 with st.spinner("Processing..."):
-                    response = requests.post(url, headers=headers, json=payload, timeout=15)
+                    response = requests.post(url, headers=headers, params=params, json=payload, timeout=15)
                     resp_data = response.json()
                 
                 track_event("api_call_completed", {"region": "UAE", "flow": "AR", "status_code": response.status_code, "execution_time": round(time.time() - start_time, 2)})
-                log_activity("UAE", "AR", "Send Document", str(response.status_code), preview_curl)
+                log_activity("UAE", "AR", "Send Document", str(response.status_code), preview_curl, request_details)
                 st.success(f"Status: {response.status_code}")
 
                 with st.expander("View Response", expanded=True):
@@ -108,14 +122,25 @@ def render_ar_page():
                         my_bar.progress(i + 1)
                     my_bar.empty()
                     
-                    status_url = f"https://api-sandbox.mea.cleartax.com/einvoice/v1/documents/{doc_id}/status?einvoice-type=SALES"
-                    status_curl = generate_curl("GET", status_url, headers)
-                    status_resp = requests.get(status_url, headers=headers, timeout=15)
+                    status_url = f"https://api-sandbox.mea.cleartax.com/einvoice/v1/documents/{doc_id}/status"
+                    status_params = {"einvoice-type": "SALES"}
+                    status_qs = "&".join([f"{k}={v}" for k, v in status_params.items()])
                     
-                    log_activity("UAE", "AR", "Auto-Check Status", str(status_resp.status_code), status_curl)
+                    status_request_details = {
+                        "method": "GET",
+                        "url": status_url,
+                        "headers": headers,
+                        "json": None,
+                        "params": status_params
+                    }
+                    
+                    status_curl = generate_curl("GET", f"{status_url}?{status_qs}", headers)
+                    status_resp = requests.get(status_url, headers=headers, params=status_params, timeout=15)
+                    
+                    log_activity("UAE", "AR", "Auto-Check Status", str(status_resp.status_code), status_curl, status_request_details)
                     st.success("Status retrieved")
                     
-                    # Conditionally show cURL only on failure
+                    # Conditionally show cURL only on failure.
                     if status_resp.status_code in [200, 202]:
                         with st.expander("View Status Response", expanded=True):
                             st.json(status_resp.json())
@@ -130,7 +155,7 @@ def render_ar_page():
 
             except Exception as e:
                 track_event("api_call_error", {"region": "UAE", "flow": "AR", "error_type": str(type(e).__name__)})
-                log_activity("UAE", "AR", "Send Document", "ERROR", preview_curl)
+                log_activity("UAE", "AR", "Send Document", "ERROR", preview_curl, request_details)
                 st.error(f"Error: {e}")
 
     with tab2:
@@ -144,20 +169,31 @@ def render_ar_page():
             start_time = time.time()
             
             if doc_id_input:
-                status_url = f"https://api-sandbox.mea.cleartax.com/einvoice/v1/documents/{doc_id_input.strip()}/status?einvoice-type={einvoice_type}"
+                status_url = f"https://api-sandbox.mea.cleartax.com/einvoice/v1/documents/{doc_id_input.strip()}/status"
                 headers = {
                     "x-cleartax-auth-token": auth_token, 
                     "x-clear-country-code": "ae", 
                     "x-clear-trn": trn_number, 
                     "x-clear-branch": branch
                 }
-                status_curl = generate_curl("GET", status_url, headers)
+                params = {"einvoice-type": einvoice_type}
+                
+                status_request_details = {
+                    "method": "GET",
+                    "url": status_url,
+                    "headers": headers,
+                    "json": None,
+                    "params": params
+                }
+                
+                qs = "&".join([f"{k}={v}" for k, v in params.items()])
+                status_curl = generate_curl("GET", f"{status_url}?{qs}", headers)
 
                 with st.spinner("Fetching status..."):
                     try:
-                        status_resp = requests.get(status_url, headers=headers, timeout=15)
+                        status_resp = requests.get(status_url, headers=headers, params=params, timeout=15)
                         track_event("api_call_completed", {"region": "UAE", "flow": "AR", "status_code": status_resp.status_code, "execution_time": round(time.time() - start_time, 2)})
-                        log_activity("UAE", "AR", "Manual Check Status", str(status_resp.status_code), status_curl)
+                        log_activity("UAE", "AR", "Manual Check Status", str(status_resp.status_code), status_curl, status_request_details)
                         
                         if status_resp.status_code in [200, 202]:
                             st.success("Status retrieved successfully.")
@@ -175,7 +211,7 @@ def render_ar_page():
                         
                     except Exception as e:
                         track_event("api_call_error", {"region": "UAE", "flow": "AR", "error_type": str(type(e).__name__)})
-                        log_activity("UAE", "AR", "Manual Check Status", "ERROR", status_curl)
+                        log_activity("UAE", "AR", "Manual Check Status", "ERROR", status_curl, status_request_details)
                         st.error(f"Error: {e}")
             else:
                 st.warning("Please provide a Document ID.")
