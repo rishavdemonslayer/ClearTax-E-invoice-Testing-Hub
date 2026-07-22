@@ -147,39 +147,47 @@ else:
     
     logs_to_export = []
     
-    # Header Row
+    # Header Row (Added centered HTML for the Export header)
     hc1, hc2, hc3, hc4, hc5 = st.columns([1.5, 2, 4, 2, 1])
     hc1.markdown("**Time**")
     hc2.markdown("**Routing**")
     hc3.markdown("**Action & Status**")
     hc4.markdown("**Replay**")
-    hc5.markdown("**Export**")
+    hc5.markdown("<div style='text-align: center;'><b>Export</b></div>", unsafe_allow_html=True)
     
-    # Iterate through logs and build a custom UI list
+    #Iterate through logs and build a custom UI list
     for idx, log in enumerate(st.session_state["session_log"]):
         with st.container(border=True):
-            c1, c2, c3, c4, c5 = st.columns([1.5, 2, 4, 2, 1])
             
-            # 1. Time
+            #vertical_alignment="center" perfectly aligns the text with the buttons
+            c1, c2, c3, c4, c5 = st.columns([1.5, 2, 4, 2, 1], vertical_alignment="center")
+            
+            #Time
             c1.write(f"{log['Time']}")
             
-            # 2. Region & Flow
+            #Region & Flow
             c2.write(f"**{log['Region']}** ➔ {log['Flow']}")
             
-            # 3. Action and Status Badge
+            #Action and Status Badge
             status = str(log['Status'])
             status_color = "green" if status.startswith("2") else "red"
             c3.markdown(f"{log['Action']} &nbsp; `:{status_color}[ {status} ]`")
             
-            # 4. The Native Button
+            #The Native Button
             with c4:
                 if st.button("Inspect & Replay", key=f"replay_{idx}", use_container_width=True):
                     replay_request_dialog(log)
                     
-            # 5. Export Checkbox
+            #Export Checkbox (Nested columns force it to center align)
             with c5:
-                if st.checkbox("Select", key=f"export_chk_{idx}", label_visibility="collapsed"):
-                    logs_to_export.append(log)
+                sub_c1, sub_c2, sub_c3 = st.columns([1, 1, 1])
+                with sub_c2:
+                    if st.checkbox("Select", key=f"export_chk_{idx}", label_visibility="collapsed"):
+                        logs_to_export.append(log)
+
+            # Tap-to-expand cURL
+            with st.expander("View Executed cURL"):
+                st.code(log.get('cURL', 'No cURL available'), language="bash")
 
     #Export Logic
     if logs_to_export:
