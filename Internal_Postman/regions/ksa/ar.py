@@ -21,24 +21,20 @@ def render_ar_page():
     with tab1:
         st.subheader("Generate E-Invoice")
         
-        # --- START TEMPLATE LOGIC ---
+        # Parse and load standard AR templates.
         REGION = "KSA"
-        
         if f"{REGION}_ar_payload" not in st.session_state:
             st.session_state[f"{REGION}_ar_payload"] = AR_TEMPLATES[REGION]["Custom / Blank"]
 
         def load_ar_template():
             selected = st.session_state[f"{REGION}_template_dropdown"]
-            # Safely ignore dropdown subheaders
             if "───" not in selected:
                 raw_payload = AR_TEMPLATES[REGION][selected]
                 try:
-                    # Parse and pretty-print the JSON automatically
                     parsed_json = json.loads(raw_payload)
                     pretty_payload = json.dumps(parsed_json, indent=4)
                     st.session_state[f"{REGION}_ar_payload"] = pretty_payload
                 except json.JSONDecodeError:
-                    # Fallback for blank/invalid JSON strings
                     st.session_state[f"{REGION}_ar_payload"] = raw_payload
 
         st.selectbox(
@@ -48,17 +44,12 @@ def render_ar_page():
             on_change=load_ar_template
         )
 
-        json_input = st.text_area(
-            "Invoice JSON", 
-            height=300, 
-            key=f"{REGION}_ar_payload"
-        )
-        # --- END TEMPLATE LOGIC ---
+        json_input = st.text_area("Invoice JSON", height=300, key=f"{REGION}_ar_payload")
         
         call_type = st.radio("API Method", ["Synchronous", "Asynchronous"])
-
         base_url = "https://api-sandbox.cleartax.com/middle-east/ksa/einvoicing/v2/einvoices/generate"
         url = f"{base_url}/async" if call_type == "Asynchronous" else base_url
+        
         headers = {
             "vat": vat_number, 
             "x-cleartax-auth-token": auth_token, 
@@ -68,12 +59,23 @@ def render_ar_page():
 
         try:
             invoice_data = json.loads(json_input)
+            
+            # Construct dictionary for the replay modal.
+            request_details = {
+                "method": "POST",
+                "url": url,
+                "headers": headers,
+                "json": invoice_data,
+                "params": {}
+            }
+            
             preview_curl = generate_curl("POST", url, headers, invoice_data)
             with st.expander("Preview Request cURL", expanded=False):
                 st.code(preview_curl, language="bash")
         except json.JSONDecodeError:
             st.info("Paste valid JSON to preview cURL.")
             invoice_data = None
+            request_details = None
 
         if st.button("Generate Invoice", type="primary"):
             if not invoice_data:
@@ -89,7 +91,7 @@ def render_ar_page():
                     exec_time = round(time.time() - start_time, 2)
                     
                     track_event("api_call_completed", {"region": "KSA", "flow": "AR", "status_code": resp.status_code, "execution_time": exec_time})
-                    log_activity("KSA", "AR", "Generate Invoice", str(resp.status_code), preview_curl)
+                    log_activity("KSA", "AR", "Generate Invoice", str(resp.status_code), preview_curl, request_details)
                     st.success(f"Generate API Status: {resp.status_code}")
                     
                     try:
@@ -116,11 +118,20 @@ def render_ar_page():
                                     "vat": vat_number
                                 }
                                 
+                                # Construct dictionary for the status check replay modal.
+                                status_request_details = {
+                                    "method": "GET",
+                                    "url": status_url,
+                                    "headers": headers,
+                                    "json": None,
+                                    "params": status_params
+                                }
+                                
                                 qs = "&".join([f"{k}={v}" for k, v in status_params.items()])
                                 status_curl = generate_curl("GET", f"{status_url}?{qs}", headers)
                                 
                                 status_resp = requests.get(status_url, headers=headers, params=status_params, timeout=15)
-                                log_activity("KSA", "AR", "Auto-Check Status", str(status_resp.status_code), status_curl)
+                                log_activity("KSA", "AR", "Auto-Check Status", str(status_resp.status_code), status_curl, status_request_details)
                                 
                                 st.success("Status retrieved!")
                                 
@@ -135,13 +146,13 @@ def render_ar_page():
                                     with col4:
                                         with st.expander("Failed: Copy Status cURL", expanded=True):
                                             st.code(status_curl, language="bash")
-                                
+                                            
                     except json.JSONDecodeError:
                         st.write(resp.text)
 
             except Exception as e:
                 track_event("api_call_error", {"region": "KSA", "flow": "AR", "error_type": str(type(e).__name__)})
-                log_activity("KSA", "AR", "Generate Invoice", "ERROR", preview_curl)
+                log_activity("KSA", "AR", "Generate Invoice", "ERROR", preview_curl, request_details)
                 st.error(f"Error: {e}")
 
     with tab2:
@@ -176,13 +187,23 @@ def render_ar_page():
             else:
                 url = "https://api-sandbox.cleartax.com/middle-east/ksa/einvoicing/v3/einvoices/get-bulk"
                 headers = {"vat": vat_number, "x-cleartax-auth-token": auth_token, "Content-Type": "application/json"}
+                
+                # Construct dictionary for the replay modal.
+                request_details = {
+                    "method": "POST",
+                    "url": url,
+                    "headers": headers,
+                    "json": payload,
+                    "params": {}
+                }
+                
                 bulk_curl = generate_curl("POST", url, headers, payload)
                 
                 try:
                     with st.spinner("Fetching bulk data..."):
                         resp = requests.post(url, headers=headers, json=payload, timeout=15)
                         track_event("api_call_completed", {"region": "KSA", "flow": "AR", "status_code": resp.status_code, "execution_time": round(time.time() - start_time, 2)})
-                        log_activity("KSA", "AR", "Get Bulk", str(resp.status_code), bulk_curl)
+                        log_activity("KSA", "AR", "Get Bulk", str(resp.status_code), bulk_curl, request_details)
                         
                         st.success(f"Status: {resp.status_code}")
                         
@@ -198,7 +219,7 @@ def render_ar_page():
                                 with st.expander("Failed: Copy Executed cURL", expanded=True):
                                     st.code(bulk_curl, language="bash")
                 except Exception as e:
-                    log_activity("KSA", "AR", "Get Bulk", "ERROR", bulk_curl)
+                    log_activity("KSA", "AR", "Get Bulk", "ERROR", bulk_curl, request_details)
                     st.error(f"Error: {e}")
 
     with tab3:
@@ -218,6 +239,16 @@ def render_ar_page():
                         "x-cleartax-auth-token": auth_token,
                         "device-id": device_id.strip()
                     }
+                    
+                    # Construct dictionary for the replay modal.
+                    request_details = {
+                        "method": "POST",
+                        "url": url,
+                        "headers": headers,
+                        "json": None,
+                        "params": {}
+                    }
+                    
                     files = {"file": (uploaded_file.name, uploaded_file.getvalue(), "application/xml")}
                     
                     xml_curl = f"curl --location --request POST '{url}' \\\n"
@@ -229,27 +260,31 @@ def render_ar_page():
                         exec_time = round(time.time() - start_time, 2)
                         
                         track_event("api_call_completed", {"region": "KSA", "flow": "AR", "status_code": resp.status_code, "execution_time": exec_time})
-                        log_activity("KSA", "AR", "Generate via XML", str(resp.status_code), xml_curl)
+                        log_activity("KSA", "AR", "Generate via XML", str(resp.status_code), xml_curl, request_details)
                         
                         st.success(f"Status: {resp.status_code}")
                         
                         if resp.status_code in [200, 202]:
                             with st.expander("View Response", expanded=True):
-                                try: st.json(resp.json())
-                                except: st.write(resp.text)
+                                try:
+                                    st.json(resp.json())
+                                except ValueError:
+                                    st.write(resp.text)
                         else:
                             colA, colB = st.columns(2)
                             with colA:
                                 with st.expander("View Response", expanded=True):
-                                    try: st.json(resp.json())
-                                    except: st.write(resp.text)
+                                    try:
+                                        st.json(resp.json())
+                                    except ValueError:
+                                        st.write(resp.text)
                             with colB:
                                 with st.expander("Failed: Copy Executed cURL", expanded=True):
                                     st.code(xml_curl, language="bash")
                                 
                 except Exception as e:
                     track_event("api_call_error", {"region": "KSA", "flow": "AR", "error_type": str(type(e).__name__)})
-                    log_activity("KSA", "AR", "Generate via XML", "ERROR", xml_curl)
+                    log_activity("KSA", "AR", "Generate via XML", "ERROR", xml_curl, request_details)
                     st.error(f"Error: {e}")
             else:
                 st.warning("Please provide both a Device ID and a valid file.")
