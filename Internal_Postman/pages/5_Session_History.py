@@ -131,7 +131,7 @@ def replay_request_dialog(log_entry):
 
 # Render main page layout.
 st.header("Session Activity Log")
-st.write("Use the **Export** checkboxes to select logs for download, or the **Inspect & Replay** checkboxes to open the Postman modal.")
+st.write("Review your executed API calls, trigger a replay, or select logs to export.")
 st.markdown("---")
 
 if "session_log" not in st.session_state or not st.session_state["session_log"]:
@@ -143,51 +143,57 @@ else:
             st.session_state["session_log"] = []
             st.rerun()
 
-    # Prepare DataFrame for rendering, removing internal details if present.
-    df = pd.DataFrame(st.session_state["session_log"])
-    if "request_details" in df.columns:
-        df = df.drop(columns=["request_details"])
-    
-    # Insert Export and our new Replay trigger columns
-    df.insert(0, "Export", False)
-    df.insert(1, "🔍 Inspect & Replay", False)
-    
     st.markdown("### API Call History")
     
-    edited_df = st.data_editor(
-        df,
-        hide_index=True,
-        use_container_width=True,
-        column_config={
-            "Export": st.column_config.CheckboxColumn("Export", help="Select to export this log", default=False),
-            "🔍 Inspect & Replay": st.column_config.CheckboxColumn("Inspect & Replay", help="Check to open the Replay Modal", default=False),
-            "cURL": None 
-        },
-        disabled=["Time", "Region", "Flow", "Action", "Status"]
-    )
-
-    # --- NEW MODAL TRIGGER LOGIC ---
-    # Detect if any row in the new Checkbox column was checked
-    replay_rows = edited_df[edited_df["🔍 Inspect & Replay"]]
-    if not replay_rows.empty:
-        # Grab the original index of the first checked row
-        active_index = replay_rows.index[0]
-        log_to_replay = st.session_state["session_log"][active_index]
-        # Launch the modal
-        replay_request_dialog(log_to_replay)
-    # -------------------------------
-
-    selected_rows = edited_df[edited_df["Export"]]
+    logs_to_export = []
     
-    if not selected_rows.empty:
-        # Exclude both operational checkbox columns from the final exported file
-        export_df = selected_rows.drop(columns=["Export", "🔍 Inspect & Replay"])
-        export_dict = export_df.to_dict("records")
+    # Header Row
+    hc1, hc2, hc3, hc4, hc5 = st.columns([1.5, 2, 4, 2, 1])
+    hc1.markdown("**Time**")
+    hc2.markdown("**Routing**")
+    hc3.markdown("**Action & Status**")
+    hc4.markdown("**Replay**")
+    hc5.markdown("**Export**")
+    
+    # Iterate through logs and build a custom UI list
+    for idx, log in enumerate(st.session_state["session_log"]):
+        with st.container(border=True):
+            c1, c2, c3, c4, c5 = st.columns([1.5, 2, 4, 2, 1])
+            
+            # 1. Time
+            c1.write(f"{log['Time']}")
+            
+            # 2. Region & Flow
+            c2.write(f"**{log['Region']}** ➔ {log['Flow']}")
+            
+            # 3. Action and Status Badge
+            status = str(log['Status'])
+            status_color = "green" if status.startswith("2") else "red"
+            c3.markdown(f"{log['Action']} &nbsp; `:{status_color}[ {status} ]`")
+            
+            # 4. The Native Button
+            with c4:
+                if st.button("🔍 Inspect & Replay", key=f"replay_{idx}", use_container_width=True):
+                    replay_request_dialog(log)
+                    
+            # 5. Export Checkbox
+            with c5:
+                if st.checkbox("Select", key=f"export_chk_{idx}", label_visibility="collapsed"):
+                    logs_to_export.append(log)
+
+    #Export Logic
+    if logs_to_export:
+        st.markdown("---")
+        st.markdown("### Download Options")
         
+        export_df = pd.DataFrame(logs_to_export)
+        if "request_details" in export_df.columns:
+            export_df = export_df.drop(columns=["request_details"])
+            
+        export_dict = export_df.to_dict("records")
         csv_data = export_df.to_csv(index=False).encode('utf-8')
         json_data = json.dumps(export_dict, indent=4)
         
-        st.markdown("### Download Options")
         col_csv, col_json, _ = st.columns([2, 2, 6])
         
         with col_csv:
@@ -206,14 +212,3 @@ else:
                 mime="application/json", 
                 use_container_width=True
             )
-
-    st.markdown("---")
-    st.markdown("### Executed cURLs")
-    
-    # Cleaned up expanders: Now they only show the raw cURL for quick copy/pasting
-    for idx, log in enumerate(st.session_state["session_log"]):
-        status_indicator = "SUCCESS" if str(log["Status"]).startswith("2") else "ERROR"
-        action_display = log['Action']
-        
-        with st.expander(f"[{status_indicator}] {log['Time']} | {log['Region']} - {action_display} (Status: {log['Status']})"):
-            st.code(log.get('cURL', 'No cURL available'), language="bash")
