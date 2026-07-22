@@ -1,6 +1,7 @@
 import streamlit as st
 import requests
 import time
+import json
 from utils.tracker import track_event
 from utils.helpers import generate_curl, log_activity
 from streamlit_pdf_viewer import pdf_viewer
@@ -33,10 +34,24 @@ def render_ap_page():
             if inv_num:
                 url = "https://api-sandbox.cleartax.com/middle-east/ksa/einvoicing/v2/einvoices/print"
                 headers = {"vat": vat_number, "x-cleartax-auth-token": auth_token}
-                params = {"invoiceNumber": inv_num.strip(), "invoiceType": inv_type.strip(), "issueDate": issue_date, "vat": vat_number}
+                params = {
+                    "invoiceNumber": inv_num.strip(), 
+                    "invoiceType": inv_type.strip(), 
+                    "issueDate": issue_date, 
+                    "vat": vat_number
+                }
                 
                 if template_id:
                     params["templateId"] = template_id.strip()
+                    
+                # Construct dictionary for the replay modal.
+                request_details = {
+                    "method": "GET",
+                    "url": url,
+                    "headers": headers,
+                    "json": None,
+                    "params": params
+                }
                     
                 qs = "&".join([f"{k}={v}" for k, v in params.items()])
                 curl_command = generate_curl("GET", f"{url}?{qs}", headers)
@@ -45,7 +60,7 @@ def render_ap_page():
                     with st.spinner("Fetching PDF..."):
                         resp = requests.get(url, headers=headers, params=params, timeout=15)
                         track_event("api_call_completed", {"region": "KSA", "flow": "AP", "status_code": resp.status_code, "execution_time": round(time.time() - start_time, 2)})
-                        log_activity("KSA", "AP", "Get PDF", str(resp.status_code), curl_command)
+                        log_activity("KSA", "AP", "Get PDF", str(resp.status_code), curl_command, request_details)
                         
                         if resp.status_code == 200:
                             st.success("Success!")
@@ -62,7 +77,7 @@ def render_ap_page():
                                 with st.expander("Failed: Copy Executed cURL", expanded=True):
                                     st.code(curl_command, language="bash")
                 except Exception as e:
-                    log_activity("KSA", "AP", "Get PDF", "ERROR", curl_command)
+                    log_activity("KSA", "AP", "Get PDF", "ERROR", curl_command, request_details)
                     st.error(f"Error: {e}")
             else:
                 st.warning("Invoice Number is required.")
@@ -93,6 +108,15 @@ def render_ap_page():
                     "vat": vat_number
                 }
                 
+                # Construct dictionary for the replay modal (note: file payloads aren't fully replayable via JSON).
+                request_details = {
+                    "method": "POST",
+                    "url": url,
+                    "headers": headers,
+                    "json": None,
+                    "params": params
+                }
+                
                 files = {"file": (uploaded_file.name, uploaded_file.getvalue(), "application/pdf")}
                 
                 qs = "&".join([f"{k}={v}" for k, v in params.items()])
@@ -104,7 +128,7 @@ def render_ap_page():
                     with st.spinner("Generating embedded PDF..."):
                         resp = requests.post(url, headers=headers, params=params, files=files, timeout=20)
                         track_event("api_call_completed", {"region": "KSA", "flow": "AP", "status_code": resp.status_code, "execution_time": round(time.time() - start_time, 2)})
-                        log_activity("KSA", "AP", "Get PDF/A-3", str(resp.status_code), curl_command)
+                        log_activity("KSA", "AP", "Get PDF/A-3", str(resp.status_code), curl_command, request_details)
                         
                         if resp.status_code == 200:
                             st.success("PDF/A-3 generated successfully!")
@@ -121,7 +145,7 @@ def render_ap_page():
                                 with st.expander("Failed: Copy Executed cURL", expanded=True):
                                     st.code(curl_command, language="bash")
                 except Exception as e:
-                    log_activity("KSA", "AP", "Get PDF/A-3", "ERROR", curl_command)
+                    log_activity("KSA", "AP", "Get PDF/A-3", "ERROR", curl_command, request_details)
                     st.error(f"Error: {e}")
             else:
                 st.warning("Please provide an Invoice Number and upload a PDF file.")
@@ -168,6 +192,15 @@ def render_ap_page():
             }
         }
         
+        # Construct dictionary for the replay modal.
+        request_details = {
+            "method": "POST",
+            "url": url,
+            "headers": headers,
+            "json": payload,
+            "params": {}
+        }
+        
         preview_curl = generate_curl("POST", url, headers, payload)
         with st.expander("Preview Request cURL", expanded=False):
             st.code(preview_curl, language="bash")
@@ -179,12 +212,15 @@ def render_ap_page():
                 try:
                     with st.spinner("Dispatching emails..."):
                         resp = requests.post(url, headers=headers, json=payload, timeout=15)
-                        log_activity("KSA", "AP", "Send Email", str(resp.status_code), preview_curl)
+                        log_activity("KSA", "AP", "Send Email", str(resp.status_code), preview_curl, request_details)
                         
                         if resp.status_code in [200, 202]:
                             st.success(f"Status: {resp.status_code}")
                             with st.expander("View Response", expanded=True):
-                                st.json(resp.json() if resp.text else {})
+                                try:
+                                    st.json(resp.json())
+                                except ValueError:
+                                    st.write(resp.text)
                         else:
                             st.error(f"Failed. Status: {resp.status_code}")
                             colA, colB = st.columns(2)
@@ -195,7 +231,7 @@ def render_ap_page():
                                 with st.expander("Failed: Copy Executed cURL", expanded=True):
                                     st.code(preview_curl, language="bash")
                 except Exception as e:
-                    log_activity("KSA", "AP", "Send Email", "ERROR", preview_curl)
+                    log_activity("KSA", "AP", "Send Email", "ERROR", preview_curl, request_details)
                     st.error(f"Error: {e}")
             else:
                 st.warning("Please provide an Invoice Number and at least one valid email address.")
