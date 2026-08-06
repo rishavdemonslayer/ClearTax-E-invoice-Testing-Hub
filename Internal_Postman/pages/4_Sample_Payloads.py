@@ -1,6 +1,10 @@
 import streamlit as st
 import json
 
+if not st.session_state.get("logged_in"):
+    st.error("Access denied. Please log in from the main page.")
+    st.stop()
+
 st.set_page_config(page_title="Sample Payloads", layout="wide")
 
 st.header("Sample JSON Payloads")
