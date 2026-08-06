@@ -4,3 +4,4 @@ pandas
 streamlit-pdf-viewer
 streamlit-authenticator>=0.3.1
 pyyaml>=6.0
+bcrypt>=4.0.0
