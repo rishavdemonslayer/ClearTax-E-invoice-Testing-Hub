@@ -1,5 +1,9 @@
 import streamlit as st
 
+if not st.session_state.get("logged_in"):
+    st.error("Access denied. Please log in from the main page.")
+    st.stop()
+
 st.set_page_config(page_title="AP Flow", layout="wide")
 
 if "region" not in st.session_state:
