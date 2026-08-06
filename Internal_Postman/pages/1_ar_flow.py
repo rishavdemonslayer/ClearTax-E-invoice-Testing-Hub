@@ -1,4 +1,8 @@
 import streamlit as st
+
+if not st.session_state.get("logged_in"):
+    st.error("Access denied. Please log in from the main page.")
+    st.stop()
 if "region" not in st.session_state:
     st.warning("Please go to Home and select a region.")
     st.stop()
