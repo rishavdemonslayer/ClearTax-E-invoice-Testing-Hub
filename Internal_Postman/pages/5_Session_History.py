@@ -5,6 +5,10 @@ import requests
 import re
 from utils.helpers import log_activity, generate_curl
 
+if not st.session_state.get("logged_in"):
+    st.error("Access denied. Please log in from the main page.")
+    st.stop()
+
 st.set_page_config(page_title="Session History", layout="wide")
 
 # Extract request components from cURL string for fallback parsing.
