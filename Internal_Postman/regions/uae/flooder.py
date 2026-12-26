@@ -16,14 +16,24 @@ SEND_ROUNDS = 2
 STATUS_WAIT_SECONDS = 5
 LOG_KEY = "uae_flood_log"
 
-# display name -> (short code for invoice id, UAE template key)
-FLOOD_TEMPLATES = {
-    "Commercial Invoice": ("CI", "3. Commercial Invoice"),
-    "Commercial Credit Note": ("CCN", "2. Commercial CN"),
-    "Standard Tax Invoice": ("STI", "14. Standard Tax Invoice (Mandatory)"),
-    "Standard Tax Credit Note": ("STCN", "1. Standard Credit Note"),
-    "Export Case": ("EXP", "9. Export Case-mandatory"),
-}
+ISSUE_DATE_FORMAT = "%Y-%m-%d"
+EXCLUDED_KEYWORDS = ("self billed", "self-billed", "selfbilled")
+
+
+def _flood_templates():
+    # display name -> (short code for invoice id, UAE template key)
+    templates = {}
+    for i, key in enumerate(AR_TEMPLATES["UAE"]):
+        name = key.split(". ", 1)[-1]
+        if key == "Custom / Blank" or any(word in key.lower() for word in EXCLUDED_KEYWORDS):
+            continue
+        number = key.split(".", 1)[0]
+        code = f"S{int(number):02d}" if number.isdigit() else f"S{i:02d}"
+        templates[name] = (code, key)
+    return templates
+
+
+FLOOD_TEMPLATES = _flood_templates()
 
 
 def _set_tax_company_id(party, value):
@@ -44,9 +54,10 @@ def _set_party_identifier(party, value):
     party["partyIdentification"] = ids
 
 
-def build_invoice(template_key, buyer, seller, invoice_id):
+def build_invoice(template_key, buyer, seller, invoice_id, issue_date=None):
     doc = json.loads(AR_TEMPLATES["UAE"][template_key])
     doc["id"] = invoice_id
+    doc["issueDate"] = issue_date or datetime.now().strftime(ISSUE_DATE_FORMAT)
     if "uuid" in doc:
         doc["uuid"] = str(uuid.uuid4())
 
@@ -183,7 +194,9 @@ def new_row(run_id, round_no, doc_type, invoice_id):
 
 def run_flood(buyer, seller, auth_token):
     headers = build_headers(auth_token, seller["peppol"])
-    run_id = datetime.now().strftime("%y%m%d%H%M%S")
+    now = datetime.now()
+    run_id = now.strftime("%y%m%d%H%M%S")
+    issue_date = now.strftime(ISSUE_DATE_FORMAT)
     total = SEND_ROUNDS * len(FLOOD_TEMPLATES)
     rows = []
     bar = st.progress(0, text="Sending documents...")
@@ -192,7 +205,7 @@ def run_flood(buyer, seller, auth_token):
         for doc_type, (code, template_key) in FLOOD_TEMPLATES.items():
             invoice_id = f"FLD-{code}-{run_id}-{round_no}"
             row = new_row(run_id, round_no, doc_type, invoice_id)
-            invoice = build_invoice(template_key, buyer, seller, invoice_id)
+            invoice = build_invoice(template_key, buyer, seller, invoice_id, issue_date)
             send_document(row, invoice, headers)
             rows.append(row)
             bar.progress(len(rows) / total, text=f"Sent {len(rows)}/{total}: {invoice_id}")
@@ -258,9 +271,12 @@ def render_flooder_page():
 
     st.header("Flooder (UAE)")
     st.caption(
-        f"Sends Commercial Invoice, Commercial CN, Standard Tax Invoice, Standard Tax CN and Export Case, "
-        f"{SEND_ROUNDS} times each, with a new invoice id every time. Peppol scheme is always {PEPPOL_SCHEME}."
+        f"Sends all {len(FLOOD_TEMPLATES)} UAE samples except self billed ones, {SEND_ROUNDS} times each, "
+        f"with a new invoice id every time and issueDate set to today ({datetime.now().strftime(ISSUE_DATE_FORMAT)}). "
+        f"Peppol scheme is always {PEPPOL_SCHEME}."
     )
+    with st.expander(f"Samples included ({len(FLOOD_TEMPLATES)})"):
+        st.write(", ".join(FLOOD_TEMPLATES.keys()))
 
     st.text_input("x-cleartax-auth-token", type="password", key="uae_flood_token")
 
@@ -289,9 +305,11 @@ def render_flooder_page():
     if not seller["trn"]:
         st.caption("Seller TRN is empty, so the sample's seller TRN is kept and may not match your Peppol ID.")
 
-    with st.expander("Preview modified JSON (Commercial Invoice)"):
+    with st.expander("Preview modified JSON"):
+        preview_name = st.selectbox("Sample", list(FLOOD_TEMPLATES.keys()), key="uae_flood_preview")
         if seller["peppol"] and buyer["peppol"]:
-            st.json(build_invoice(FLOOD_TEMPLATES["Commercial Invoice"][1], buyer, seller, "FLD-CI-PREVIEW"))
+            code, key = FLOOD_TEMPLATES[preview_name]
+            st.json(build_invoice(key, buyer, seller, f"FLD-{code}-PREVIEW"))
         else:
             st.info("Enter Seller and Buyer Peppol IDs to preview.")
 
